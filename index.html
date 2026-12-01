@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نظام عيادة الغمري</title>
+<meta name="theme-color" content="#C9A227">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: 'Cairo', system-ui, sans-serif;
+    background: #FAF7F0;
+    color: #2b2b2b;
+    min-height: 100vh;
+    padding-bottom: 84px;
+  }
+  header.top {
+    position: sticky; top: 0; z-index: 40;
+    background: #FAF7F0;
+    border-bottom: 2px solid #C9A227;
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header.top .brand { display: flex; align-items: center; gap: 10px; }
+  header.top img { width: 38px; height: 38px; }
+  header.top h1 { font-size: 20px; font-weight: 800; color: #6d5510; }
+  header.top .who { font-size: 12px; color: #8a7a45; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn {
+    background: #C9A227; color: #fff; border: none; border-radius: 10px;
+    padding: 9px 16px; font-size: 15px; font-weight: 700;
+  }
+  .btn:active { opacity: .85; }
+  .btn.ghost { background: #fff; color: #6d5510; border: 1.5px solid #C9A227; }
+  .btn.small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+  .btn.danger { background: #fff; color: #b3261e; border: 1.5px solid #b3261e; }
+  .btn.wa { background: #25D366; color: #fff; text-decoration: none; display: inline-block; border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 700; }
+  main { max-width: 640px; margin: 0 auto; padding: 14px 12px 20px; }
+  .card {
+    background: #fff; border: 1px solid #eee3c8; border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(120, 95, 20, .06);
+  }
+  .card .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .muted { color: #8a8378; font-size: 13px; }
+  .gold { color: #9a7d14; font-weight: 700; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: #f3ead0; color: #6d5510; }
+  .badge.done { background: #dff3e2; color: #1d6b31; }
+  .badge.follow { background: #e6eefc; color: #2b4f9e; }
+  h2.sec { font-size: 17px; font-weight: 800; margin: 16px 2px 8px; color: #4d3f0d; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  nav.bottom {
+    position: fixed; bottom: 0; right: 0; left: 0; z-index: 50;
+    background: #fff; border-top: 1.5px solid #e7dcbc;
+    display: flex; justify-content: space-around;
+    padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+  }
+  nav.bottom button {
+    background: none; border: none; font-size: 12.5px; font-weight: 700;
+    color: #8a8378; padding: 6px 4px; border-radius: 10px; min-width: 52px;
+  }
+  nav.bottom button.active { color: #fff; background: #C9A227; }
+  .fab {
+    display: block; width: 100%; margin: 6px 0 12px;
+    background: #C9A227; color: #fff; border: none; border-radius: 12px;
+    padding: 12px; font-size: 16px; font-weight: 800;
+  }
+  input, select, textarea {
+    font-family: inherit; font-size: 15px; width: 100%;
+    padding: 9px 10px; border: 1.5px solid #ddd2ae; border-radius: 10px;
+    background: #fff; color: #2b2b2b;
+  }
+  label.f { display: block; font-size: 13px; font-weight: 700; color: #6d5510; margin: 10px 0 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(40,32,5,.5); z-index: 100;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: #FAF7F0; width: 100%; max-width: 640px; max-height: 92vh;
+    overflow-y: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 26px;
+  }
+  .sheet h3 { font-size: 18px; font-weight: 800; color: #4d3f0d; margin-bottom: 4px; }
+  .center-screen {
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 24px 18px; text-align: center;
+  }
+  .center-screen .box { background: #fff; border: 1px solid #eee3c8; border-radius: 16px; padding: 22px 18px; width: 100%; max-width: 420px; }
+  .center-screen h1 { font-size: 22px; font-weight: 800; color: #6d5510; margin-bottom: 6px; }
+  .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .thumbs .th { position: relative; }
+  .thumbs img { width: 74px; height: 74px; object-fit: cover; border-radius: 10px; border: 1px solid #e7dcbc; cursor: pointer; background: #f1ead6; }
+  .thumbs .del {
+    position: absolute; top: -6px; inset-inline-start: -6px; width: 22px; height: 22px;
+    border-radius: 50%; border: none; background: #b3261e; color: #fff; font-size: 13px; line-height: 1;
+  }
+  #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 200; display: none; align-items: center; justify-content: center; }
+  #viewer.open { display: flex; }
+  #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #viewer .closev { position: absolute; top: 14px; inset-inline-start: 14px; background: #fff; border: none; border-radius: 50%; width: 38px; height: 38px; font-size: 18px; }
+  .daylist { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .daylist button {
+    background: #fff; border: 1px solid #eee3c8; border-radius: 10px;
+    padding: 7px 0; font-size: 13px; font-weight: 700; color: #4d3f0d;
+  }
+  .daylist button.sel { background: #C9A227; color: #fff; }
+  .daylist button .dot { display: block; font-size: 9px; color: #C9A227; line-height: 1; }
+  .daylist button.sel .dot { color: #fff; }
+  .chev { transition: transform .2s; display: inline-block; }
+  .chev.up { transform: rotate(180deg); }
+  .seg { display: flex; gap: 6px; margin-bottom: 10px; }
+  .seg button { flex: 1; padding: 9px; border-radius: 10px; border: 1.5px solid #C9A227; background: #fff; color: #6d5510; font-weight: 800; font-size: 15px; }
+  .seg button.active { background: #C9A227; color: #fff; }
+  .stat { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed #eee3c8; font-size: 15px; }
+  .stat:last-child { border-bottom: none; }
+  .stat b { color: #4d3f0d; }
+  .hidden { display: none !important; }
+  .err { color: #b3261e; font-size: 14px; margin-top: 8px; min-height: 18px; }
+  .ok-note { background: #f3ead0; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<!-- شاشة الإعداد الناقص -->
+<div id="setup-screen" class="center-screen hidden">
+  <div class="box">
+    <img src="icon.svg" alt="" style="width:64px;height:64px">
+    <h1>نظام عيادة الغمري</h1>
+    <p style="font-size:15px;line-height:1.9">
+      التطبيق محتاج خطوة إعداد أخيرة قبل ما يشتغل:<br>
+      لسه بيانات الاتصال بقاعدة البيانات (Supabase) ما اتحطتش في ملف <b>config.js</b>.
+    </p>
+    <p class="muted" style="margin-top:10px;line-height:1.9">
+      الخطوات موجودة بالتفصيل في ملف SETUP.md في نفس المشروع على GitHub
+      (إنشاء مشروع Supabase، تشغيل schema.sql، ولصق الرابط والمفتاح في config.js).
+    </p>
+  </div>
+</div>
+
+<!-- شاشة الدخول -->
+<div id="auth-screen" class="center-screen hidden">
+  <div class="box">
+    <img src="icon.svg" alt="" style="width:64px;height:64px">
+    <h1>نظام عيادة الغمري</h1>
+    <p class="muted">سجل دخولك عشان تكمل</p>
+    <div style="text-align:start;margin-top:8px">
+      <label class="f">البريد الإلكتروني</label>
+      <input id="auth-email" type="email" dir="ltr" autocomplete="email">
+      <label class="f">كلمة المرور</label>
+      <input id="auth-pass" type="password" dir="ltr" autocomplete="current-password">
+    </div>
+    <div class="err" id="auth-err"></div>
+    <button class="btn" style="width:100%;margin-top:6px" onclick="doLogin()">تسجيل الدخول</button>
+    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="doSignup()">إنشاء حساب جديد</button>
+    <p class="muted" style="margin-top:12px;line-height:1.8">
+      أول حساب بيتنشأ في النظام بيكون هو حساب الدكتور تلقائياً،
+      وأي حساب بعده بيكون حساب مساعدة (من غير إجماليات).
+    </p>
+  </div>
+</div>
+
+<!-- التطبيق -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="brand">
+      <img src="icon.svg" alt="">
+      <div>
+        <h1>نظام عيادة الغمري</h1>
+        <div class="who" id="who-line"></div>
+      </div>
+    </div>
+    <button class="btn ghost small" onclick="doLogout()">خروج</button>
+  </header>
+  <main id="main"></main>
+  <nav class="bottom" id="bottom-nav"></nav>
+</div>
+
+<!-- نافذة النماذج -->
+<div class="overlay" id="modal">
+  <div class="sheet" id="modal-body"></div>
+</div>
+
+<!-- عارض الصور -->
+<div id="viewer" onclick="closeViewer()">
+  <button class="closev" onclick="closeViewer()">✕</button>
+  <img id="viewer-img" alt="صورة الحالة">
+</div>
+
+<script>
+"use strict";
+/* ============ الإعداد والاتصال ============ */
+const cfg = window.CLINIC_CONFIG || {};
+const NEEDS_SETUP = !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY ||
+  cfg.SUPABASE_URL === "PASTE_SUPABASE_URL" || cfg.SUPABASE_ANON_KEY === "PASTE_SUPABASE_ANON_KEY";
+let sb = null;
+if (!NEEDS_SETUP) sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+/* ============ الحالة العامة ============ */
+let me = null;              // مستخدم Auth الحالي
+let myRole = "assistant";   // الدور من جدول profiles
+let DB = { patients: [], cases: [], photos: [], expenses: [], appointments: [], ortho: [], opay: [], ovisits: [] };
+let photoUrls = {};         // path -> signed url
+let currentTab = "today";
+let selDate = todayISO();   // يوم صفحة اليوم
+let monthCursor = firstOfMonth(new Date()); // شهر قائمة أيام الشهر
+let monthOpen = false;      // قائمة أيام الشهر مطوية افتراضياً
+let patientSearch = "";
+let openPatientId = null;   // صفحة مريض مفتوحة
+let openOrthoId = null;     // صفحة حالة تقويم مفتوحة
+let totalsMode = "daily";   // يومي / شهري / سنوي
+let totalsDate = todayISO();
+let totalsMonth = firstOfMonth(new Date());
+let totalsYear = new Date().getFullYear();
+
+/* ============ أدوات مساعدة ============ */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+function isoOf(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function todayISO() { return isoOf(new Date()); }
+function firstOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+function parseDate(iso) { return new Date(iso + "T00:00:00"); }
+function fmtDate(iso) {
+  if (!iso) return "";
+  try { return parseDate(iso).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+  catch (e) { return iso; }
+}
+function fmtDateShort(iso) {
+  if (!iso) return "";
+  try { return parseDate(iso).toLocaleDateString("ar-EG", { day: "numeric", month: "numeric", year: "numeric" }); }
+  catch (e) { return iso; }
+}
+function money(n) { return Number(n || 0).toLocaleString("ar-EG") + " ج"; }
+function num(v) { const n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function patientById(id) { return DB.patients.find(p => p.id === id) || { name: "—", phone: "", age: null }; }
+function waNumber(phone) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("01")) d = "2" + d;            // 01xxxxxxxxx -> 201xxxxxxxxx
+  else if (d.startsWith("1")) d = "20" + d;
+  return d;
+}
+function waLink(appt) {
+  const p = patientById(appt.patient_id);
+  const n = waNumber(p.phone);
+  if (!n) return "";
+  const txt = "أهلاً " + p.name + "، تذكير بمعادك في عيادة دكتور محمود الغمري يوم " +
+    fmtDate(appt.date) + (appt.time ? " الساعة " + appt.time : "") + ". في انتظارك، ولو حصل أي تغيير كلمنا. 🌷";
+  return "https://wa.me/" + n + "?text=" + encodeURIComponent(txt);
+}
+function caseRemaining(c) { return num(c.account) - num(c.paid); }
+function orthoPaid(o) {
+  return num(o.down_payment) + DB.opay.filter(x => x.ortho_case_id === o.id).reduce((s, x) => s + num(x.amount), 0);
+}
+function orthoRemaining(o) { return num(o.total_price) - orthoPaid(o); }
+function photosOf(caseId) { return DB.photos.filter(x => x.case_id === caseId); }
+function isDoctor() { return myRole === "doctor"; }
+
+/* ============ الدخول والحساب ============ */
+function show(id) {
+  ["setup-screen", "auth-screen", "app"].forEach(x => document.getElementById(x).classList.toggle("hidden", x !== id));
+}
+function authErr(msg) { document.getElementById("auth-err").textContent = msg || ""; }
+
+async function ensureProfile() {
+  const { data, error } = await sb.from("profiles").select("*").eq("id", me.id).maybeSingle();
+  if (!error && data) { myRole = data.role; return; }
+  const { data: ins, error: e2 } = await sb.from("profiles")
+    .insert({ id: me.id, email: me.email }).select().single();
+  if (!e2 && ins) myRole = ins.role;
+}
+
+async function enterApp() {
+  await ensureProfile();
+  document.getElementById("who-line").textContent =
+    (me.email || "") + " · " + (isDoctor() ? "الدكتور" : "المساعدة");
+  show("app");
+  buildNav();
+  await loadAll();
+  render();
+}
+
+async function doLogin() {
+  authErr("");
+  const email = document.getElementById("auth-email").value.trim();
+  const pass = document.getElementById("auth-pass").value;
+  if (!email || !pass) { authErr("اكتب البريد وكلمة المرور"); return; }
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (error) { authErr("بيانات الدخول غير صحيحة أو الحساب غير مؤكد من الإيميل"); return; }
+  me = data.user;
+  await enterApp();
+}
+
+async function doSignup() {
+  authErr("");
+  const email = document.getElementById("auth-email").value.trim();
+  const pass = document.getElementById("auth-pass").value;
+  if (!email || !pass) { authErr("اكتب البريد وكلمة المرور"); return; }
+  if (pass.length < 6) { authErr("كلمة المرور لازم 6 حروف على الأقل"); return; }
+  const { data, error } = await sb.auth.signUp({ email, password: pass });
+  if (error) { authErr("حصلت مشكلة في إنشاء الحساب: " + error.message); return; }
+  if (data.session && data.user) { me = data.user; await enterApp(); return; }
+  authErr("");
+  alert("تم إنشاء الحساب ✅\nلو وصلك إيميل تأكيد، دوس على الرابط اللي فيه الأول، وبعدين ارجع سجل دخولك من هنا.\nأول حساب بيتنشأ بيكون حساب الدكتور.");
+}
+
+async function doLogout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+/* ============ تحميل البيانات ============ */
+async function loadAll() {
+  const [patients, cases, photos, expenses, appointments, ortho, opay, ovisits] = await Promise.all([
+    sb.from("patients").select("*").order("created_at", { ascending: false }),
+    sb.from("cases").select("*").order("date", { ascending: false }),
+    sb.from("case_photos").select("*").order("created_at", { ascending: true }),
+    sb.from("expenses").select("*").order("date", { ascending: false }),
+    sb.from("appointments").select("*").order("date", { ascending: true }),
+    sb.from("ortho_cases").select("*").order("start_date", { ascending: false }),
+    sb.from("ortho_payments").select("*").order("date", { ascending: false }),
+    sb.from("ortho_visits").select("*").order("date", { ascending: false })
+  ]);
+  DB = {
+    patients: patients.data || [], cases: cases.data || [], photos: photos.data || [],
+    expenses: expenses.data || [], appointments: appointments.data || [],
+    ortho: ortho.data || [], opay: opay.data || [], ovisits: ovisits.data || []
+  };
+  // روابط موقعة لصور الحالات
+  photoUrls = {};
+  if (DB.photos.length) {
+    const paths = DB.photos.map(p => p.path);
+    const { data } = await sb.storage.from("case-photos").createSignedUrls(paths, 60 * 60 * 24 * 30);
+    (data || []).forEach((d, i) => { if (d && d.signedUrl) photoUrls[paths[i]] = d.signedUrl; });
+  }
+}
+async function refresh() { await loadAll(); render(); }
+
+/* ============ التنقل ============ */
+const TABS = [
+  { id: "today", label: "اليوم" },
+  { id: "cases", label: "الحالات" },
+  { id: "patients", label: "المرضى" },
+  { id: "ortho", label: "التقويم" },
+  { id: "expenses", label: "المصروفات" },
+  { id: "totals", label: "الإجمالي", doctorOnly: true }
+];
+function buildNav() {
+  const nav = document.getElementById("bottom-nav");
+  nav.innerHTML = TABS.filter(t => !t.doctorOnly || isDoctor())
+    .map(t => `<button data-tab="${t.id}" onclick="go('${t.id}')">${t.label}</button>`).join("");
+}
+function go(tab) {
+  currentTab = tab; openPatientId = null; openOrthoId = null;
+  render();
+}
+function render() {
+  document.querySelectorAll("#bottom-nav button").forEach(b =>
+    b.classList.toggle("active", b.dataset.tab === currentTab));
+  const main = document.getElementById("main");
+  if (openPatientId) { main.innerHTML = viewPatientDetail(openPatientId); return; }
+  if (openOrthoId) { main.innerHTML = viewOrthoDetail(openOrthoId); return; }
+  if (currentTab === "today") main.innerHTML = viewToday();
+  else if (currentTab === "cases") main.innerHTML = viewCases();
+  else if (currentTab === "patients") main.innerHTML = viewPatients();
+  else if (currentTab === "ortho") main.innerHTML = viewOrtho();
+  else if (currentTab === "expenses") main.innerHTML = viewExpenses();
+  else if (currentTab === "totals") main.innerHTML = isDoctor() ? viewTotals() : viewToday();
+  window.scrollTo(0, 0);
+}
+
+/* ============ النماذج (Modal) ============ */
+function openModal(html) {
+  document.getElementById("modal-body").innerHTML = html;
+  document.getElementById("modal").classList.add("open");
+}
+function closeModal() { document.getElementById("modal").classList.remove("open"); }
+document.getElementById("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+function modalHead(title) {
+  return `<div class="row" style="display:flex;justify-content:space-between;align-items:center">
+    <h3>${title}</h3><button class="btn ghost small" onclick="closeModal()">إغلاق</button></div>`;
+}
+function patientOptions(selectedId, withQuick) {
+  let h = DB.patients.map(p => `<option value="${p.id}" ${p.id === selectedId ? "selected" : ""}>${esc(p.name)}${p.phone ? " · " + esc(p.phone) : ""}</option>`).join("");
+  if (withQuick) h = `<option value="">+ مريض جديد (اكتب بياناته تحت)</option>` + h;
+  return h;
+}
+function quickPatientFields(prefix) {
+  return `<div id="${prefix}-quick">
+    <label class="f">اسم المريض الجديد</label>
+    <input id="${prefix}-qname" placeholder="الاسم">
+    <div class="grid2">
+      <div><label class="f">رقم التليفون</label><input id="${prefix}-qphone" inputmode="tel" placeholder="01xxxxxxxxx"></div>
+      <div><label class="f">السن</label><input id="${prefix}-qage" type="number" inputmode="numeric" placeholder="السن"></div>
+    </div></div>`;
+}
+async function resolvePatient(prefix) {
+  const sel = document.getElementById(prefix + "-patient");
+  if (sel && sel.value) return sel.value;
+  const name = (document.getElementById(prefix + "-qname") || {}).value || "";
+  if (!name.trim()) { alert("اختر مريضاً أو اكتب اسم مريض جديد"); return null; }
+  const phone = (document.getElementById(prefix + "-qphone") || {}).value || "";
+  const age = (document.getElementById(prefix + "-qage") || {}).value || "";
+  const { data, error } = await sb.from("patients")
+    .insert({ name: name.trim(), phone: phone.trim(), age: age === "" ? null : parseInt(age) }).select().single();
+  if (error) { alert("حصلت مشكلة في إضافة المريض"); return null; }
+  return data.id;
+}
+
+
+/* ============ صفحة اليوم ============ */
+function dayIncome(dateIso) {
+  const fromCases = DB.cases.filter(c => c.date === dateIso).reduce((s, c) => s + num(c.paid), 0);
+  const fromOrtho = DB.opay.filter(x => x.date === dateIso).reduce((s, x) => s + num(x.amount), 0) +
+    DB.ortho.filter(o => o.start_date === dateIso).reduce((s, o) => s + num(o.down_payment), 0);
+  return fromCases + fromOrtho;
+}
+function dayExpenses(dateIso) {
+  return DB.expenses.filter(e => e.date === dateIso).reduce((s, e) => s + num(e.amount), 0);
+}
+function apptCard(a) {
+  const p = patientById(a.patient_id);
+  const wa = waLink(a);
+  return `<div class="card">
+    <div class="row">
+      <b>${esc(p.name)}</b>
+      <span>
+        <span class="badge ${a.kind === "booking" ? "" : "follow"}">${a.kind === "booking" ? "حجز جديد" : "متابعة"}</span>
+        ${a.done ? '<span class="badge done">تمت ✓</span>' : ""}
+      </span>
+    </div>
+    <div class="muted">${fmtDateShort(a.date)}${a.time ? " · الساعة " + esc(a.time) : ""}${p.phone ? " · " + esc(p.phone) : ""}</div>
+    <div class="actions">
+      ${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa}">رسالة تذكير واتساب</a>` : ""}
+      ${a.done ? "" : `<button class="btn small" onclick="apptDone('${a.id}')">تمت</button>`}
+      <button class="btn ghost small" onclick="apptForm('${a.id}')">تعديل</button>
+      <button class="btn danger small" onclick="apptDelete('${a.id}')">إلغاء</button>
+    </div>
+  </div>`;
+}
+function caseCard(c, showDate) {
+  const p = patientById(c.patient_id);
+  const ph = photosOf(c.id);
+  return `<div class="card">
+    <div class="row">
+      <b style="cursor:pointer" onclick="openPatient('${p.id}')">${esc(p.name)}</b>
+      <span class="badge ${c.kind === "new" ? "" : "follow"}">${c.kind === "new" ? "حالة جديدة" : "متابعة"}</span>
+    </div>
+    <div class="muted">${showDate ? fmtDateShort(c.date) + " · " : ""}${esc(c.procedure || "")}</div>
+    <div class="stat"><span>الحساب</span><b>${money(c.account)}</b></div>
+    <div class="stat"><span>دفع</span><b>${money(c.paid)}</b></div>
+    <div class="stat"><span>الباقي</span><b>${money(caseRemaining(c))}</b></div>
+    ${ph.length ? `<div class="thumbs">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
+    <div class="actions">
+      <button class="btn ghost small" onclick="caseForm('${c.id}')">تعديل</button>
+      <button class="btn danger small" onclick="delCase('${c.id}')">حذف</button>
+    </div>
+  </div>`;
+}
+function expenseCard(e) {
+  return `<div class="card">
+    <div class="row"><b>${esc(e.item || "")}</b><b class="gold">${money(e.amount)}</b></div>
+    <div class="muted">${fmtDateShort(e.date)}</div>
+    <div class="actions">
+      <button class="btn ghost small" onclick="expenseForm('${e.id}')">تعديل</button>
+      <button class="btn danger small" onclick="delExpense('${e.id}')">حذف</button>
+    </div>
+  </div>`;
+}
+function monthDaysHtml() {
+  const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const label = monthCursor.toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+  let cells = "";
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = isoOf(new Date(y, m, d));
+    const has = DB.cases.some(c => c.date === iso) || DB.appointments.some(a => a.date === iso) || DB.expenses.some(e => e.date === iso);
+    cells += `<button class="${iso === selDate ? "sel" : ""}" onclick="pickDay('${iso}')">${d}${has ? '<span class="dot">●</span>' : '<span class="dot">&nbsp;</span>'}</button>`;
+  }
+  return `<div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <button class="btn ghost small" onclick="monthNav(-1)">‹ الشهر اللي قبله</button>
+      <b>${label}</b>
+      <button class="btn ghost small" onclick="monthNav(1)">الشهر اللي بعده ›</button>
+    </div>
+    <div class="daylist">${cells}</div>`;
+}
+function viewToday() {
+  const appts = DB.appointments.filter(a => a.date === selDate);
+  const dayCases = DB.cases.filter(c => c.date === selDate);
+  const dayExp = DB.expenses.filter(e => e.date === selDate);
+  const inc = dayIncome(selDate), exp = dayExpenses(selDate);
+  let h = `<h2 class="sec">يوم مختار — اضغط على التاريخ لتغييره</h2>
+    <div class="card">
+      <label class="f" style="margin-top:0">التاريخ</label>
+      <input type="date" value="${selDate}" onchange="pickDay(this.value)">
+      <div style="font-weight:800;margin-top:6px">${fmtDate(selDate)}</div>
+    </div>
+    <button class="fab" onclick="apptForm()">+ حجز / متابعة جديدة</button>
+    <h2 class="sec">مواعيد اليوم (${appts.length})</h2>
+    ${appts.length ? appts.map(apptCard).join("") : '<div class="card muted">لا توجد مواعيد في اليوم ده</div>'}
+    <h2 class="sec">حالات اليوم (${dayCases.length})</h2>
+    ${dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده</div>'}
+    <h2 class="sec">مصروفات اليوم (${dayExp.length})</h2>
+    ${dayExp.length ? dayExp.map(expenseCard).join("") : '<div class="card muted">لا توجد مصروفات في اليوم ده</div>'}
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="display:flex;justify-content:space-between;cursor:pointer" onclick="toggleMonth()">
+        <b>أيام الشهر</b><span class="chev ${monthOpen ? "up" : ""}">▾</span>
+      </div>
+      ${monthOpen ? monthDaysHtml() : ""}
+    </div>`;
+  if (isDoctor()) {
+    h += `<div class="card" style="border-color:#C9A227">
+      <b>حساب اليوم — ${fmtDateShort(selDate)}</b>
+      <div class="stat"><span>الدخل</span><b>${money(inc)}</b></div>
+      <div class="stat"><span>المصروفات</span><b>${money(exp)}</b></div>
+      <div class="stat"><span>الصافي</span><b>${money(inc - exp)}</b></div>
+    </div>`;
+  }
+  return h;
+}
+function pickDay(iso) { if (iso) { selDate = iso; monthCursor = firstOfMonth(parseDate(iso)); render(); } }
+function monthNav(dir) { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + dir, 1); render(); }
+function toggleMonth() { monthOpen = !monthOpen; render(); }
+
+/* ============ المواعيد ============ */
+async function apptDone(id) {
+  await sb.from("appointments").update({ done: true }).eq("id", id);
+  await refresh();
+}
+async function apptDelete(id) {
+  if (!confirm("إلغاء المعاد ده؟")) return;
+  await sb.from("appointments").delete().eq("id", id);
+  await refresh();
+}
+function apptForm(id, presetPatient, presetDate, presetKind) {
+  const a = id ? DB.appointments.find(x => x.id === id) : null;
+  openModal(`${modalHead(a ? "تعديل معاد" : "حجز / متابعة جديدة")}
+    <label class="f">المريض</label>
+    <select id="af-patient">${patientOptions(a ? a.patient_id : (presetPatient || ""), true)}</select>
+    ${quickPatientFields("af")}
+    <div class="grid2">
+      <div><label class="f">اليوم</label><input id="af-date" type="date" value="${a ? a.date : (presetDate || selDate)}"></div>
+      <div><label class="f">الساعة</label><input id="af-time" type="time" value="${a ? esc(a.time || "") : ""}"></div>
+    </div>
+    <label class="f">نوعها</label>
+    <select id="af-kind">
+      <option value="booking" ${a && a.kind === "booking" ? "selected" : ""} ${!a && presetKind === "booking" ? "selected" : ""}>حجز جديد</option>
+      <option value="followup" ${a && a.kind === "followup" ? "selected" : ""} ${!a && presetKind === "followup" ? "selected" : ""}>متابعة</option>
+    </select>
+    <button class="fab" style="margin-top:16px" onclick="saveAppt('${id || ""}')">حفظ</button>`);
+}
+async function saveAppt(id) {
+  const pid = await resolvePatient("af");
+  if (!pid) return;
+  const row = {
+    patient_id: pid,
+    date: document.getElementById("af-date").value || selDate,
+    time: document.getElementById("af-time").value || null,
+    kind: document.getElementById("af-kind").value
+  };
+  if (id) await sb.from("appointments").update(row).eq("id", id);
+  else await sb.from("appointments").insert(row);
+  closeModal();
+  await refresh();
+}
+
+/* ============ الحالات ============ */
+function viewCases() {
+  return `<button class="fab" onclick="caseForm()">+ حالة جديدة</button>
+    ${DB.cases.length ? DB.cases.map(c => caseCard(c, true)).join("") : '<div class="card muted">لا توجد حالات مسجلة لسه</div>'}`;
+}
+function caseForm(id) {
+  const c = id ? DB.cases.find(x => x.id === id) : null;
+  const ph = c ? photosOf(c.id) : [];
+  openModal(`${modalHead(c ? "تعديل حالة" : "حالة جديدة")}
+    <label class="f">المريض</label>
+    <select id="cf-patient">${patientOptions(c ? c.patient_id : "", true)}</select>
+    ${quickPatientFields("cf")}
+    <label class="f">التاريخ</label>
+    <input id="cf-date" type="date" value="${c ? c.date : selDate}">
+    <label class="f">التدخل (الإجراء)</label>
+    <input id="cf-proc" placeholder="مثال: حشو عصب، خلع، تركيبة..." value="${c ? esc(c.procedure || "") : ""}">
+    <div class="grid2">
+      <div><label class="f">الحساب (ج)</label><input id="cf-account" type="number" inputmode="decimal" value="${c ? num(c.account) : ""}"></div>
+      <div><label class="f">دفع (ج)</label><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}"></div>
+    </div>
+    <label class="f">نوع الحالة</label>
+    <select id="cf-kind">
+      <option value="new" ${c && c.kind === "new" ? "selected" : ""}>حالة جديدة</option>
+      <option value="followup" ${c && c.kind === "followup" ? "selected" : ""}>متابعة</option>
+    </select>
+    <label class="f">صور الحالة / الأشعات (كاميرا أو معرض — اختياري)</label>
+    <input id="cf-photos" type="file" accept="image/*" multiple>
+    ${ph.length ? `<div class="thumbs">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" onclick="viewPhoto('${x.id}')"><button class="del" title="حذف الصورة" onclick="delPhoto('${x.id}')">✕</button></span>`).join("")}</div>` : ""}
+    <label class="f" style="display:flex;align-items:center;gap:8px;margin-top:14px">
+      <input id="cf-addappt" type="checkbox" style="width:auto"> إضافة متابعة / حجز للمريض ده
+    </label>
+    <div class="grid2">
+      <div><label class="f">يوم المتابعة</label><input id="cf-apptdate" type="date" value="${selDate}"></div>
+      <div><label class="f">الساعة</label><input id="cf-appttime" type="time"></div>
+    </div>
+    <button class="fab" style="margin-top:16px" onclick="saveCase('${id || ""}')">حفظ الحالة</button>`);
+}
+async function saveCase(id) {
+  const pid = await resolvePatient("cf");
+  if (!pid) return;
+  const row = {
+    patient_id: pid,
+    date: document.getElementById("cf-date").value || selDate,
+    procedure: document.getElementById("cf-proc").value.trim(),
+    account: num(document.getElementById("cf-account").value),
+    paid: num(document.getElementById("cf-paid").value),
+    kind: document.getElementById("cf-kind").value
+  };
+  let caseId = id;
+  if (id) {
+    const { error } = await sb.from("cases").update(row).eq("id", id);
+    if (error) { alert("حصلت مشكلة في حفظ الحالة"); return; }
+  } else {
+    const { data, error } = await sb.from("cases").insert(row).select().single();
+    if (error) { alert("حصلت مشكلة في حفظ الحالة"); return; }
+    caseId = data.id;
+  }
+  const files = document.getElementById("cf-photos").files;
+  if (files && files.length) await uploadPhotos(caseId, files);
+  if (document.getElementById("cf-addappt").checked) {
+    await sb.from("appointments").insert({
+      patient_id: pid,
+      date: document.getElementById("cf-apptdate").value || selDate,
+      time: document.getElementById("cf-appttime").value || null,
+      kind: "followup"
+    });
+  }
+  closeModal();
+  await refresh();
+}
+async function delCase(id) {
+  if (!confirm("حذف الحالة دي؟ (هيتمسح معاها صورها)")) return;
+  const ph = photosOf(id);
+  if (ph.length) await sb.storage.from("case-photos").remove(ph.map(x => x.path));
+  await sb.from("cases").delete().eq("id", id);
+  await refresh();
+}
+async function uploadPhotos(caseId, files) {
+  for (const f of files) {
+    const safe = f.name.replace(/[^\w.\-]+/g, "_");
+    const path = caseId + "/" + Date.now() + "-" + Math.floor(Math.random() * 1e6) + "-" + safe;
+    const { error } = await sb.storage.from("case-photos").upload(path, f, { contentType: f.type || "image/jpeg" });
+    if (!error) await sb.from("case_photos").insert({ case_id: caseId, path });
+  }
+}
+function viewPhoto(photoId) {
+  const p = DB.photos.find(x => x.id === photoId);
+  if (!p || !photoUrls[p.path]) return;
+  document.getElementById("viewer-img").src = photoUrls[p.path];
+  document.getElementById("viewer").classList.add("open");
+}
+function closeViewer() {
+  document.getElementById("viewer").classList.remove("open");
+  document.getElementById("viewer-img").src = "";
+}
+async function delPhoto(photoId) {
+  if (!confirm("حذف الصورة دي؟")) return;
+  const p = DB.photos.find(x => x.id === photoId);
+  if (p) await sb.storage.from("case-photos").remove([p.path]);
+  await sb.from("case_photos").delete().eq("id", photoId);
+  closeModal();
+  await refresh();
+}
+
+/* ============ المرضى ============ */
+function viewPatients() {
+  const q = patientSearch.trim();
+  const list = DB.patients.filter(p => !q || p.name.includes(q) || String(p.phone || "").includes(q));
+  return `<button class="fab" onclick="patientForm()">+ مريض جديد</button>
+    <input placeholder="ابحث بالاسم أو رقم التليفون..." value="${esc(patientSearch)}"
+      oninput="patientSearch=this.value;render();keepFocus(this)">
+    <div style="height:10px"></div>
+    ${list.length ? list.map(p => {
+      const cs = DB.cases.filter(c => c.patient_id === p.id);
+      const paid = cs.reduce((s, c) => s + num(c.paid), 0);
+      const rem = cs.reduce((s, c) => s + caseRemaining(c), 0);
+      return `<div class="card" style="cursor:pointer" onclick="openPatient('${p.id}')">
+        <div class="row"><b>${esc(p.name)}</b><span class="muted">${esc(p.phone || "")}</span></div>
+        <div class="muted">${cs.length} حالة · دفع ${money(paid)} · باقي ${money(rem)}</div>
+      </div>`;
+    }).join("") : '<div class="card muted">لا يوجد مرضى</div>'}`;
+}
+function keepFocus(el) {
+  const v = el.value; el.focus(); el.setSelectionRange(v.length, v.length);
+}
+function openPatient(id) { openPatientId = id; render(); }
+function viewPatientDetail(id) {
+  const p = patientById(id);
+  const cs = DB.cases.filter(c => c.patient_id === id);
+  const paid = cs.reduce((s, c) => s + num(c.paid), 0);
+  const rem = cs.reduce((s, c) => s + caseRemaining(c), 0);
+  const appts = DB.appointments.filter(a => a.patient_id === id);
+  const ortho = DB.ortho.filter(o => o.patient_id === id);
+  return `<button class="btn ghost small" onclick="go('patients')">‹ رجوع للمرضى</button>
+    <div class="card" style="margin-top:10px">
+      <div class="row"><b style="font-size:18px">${esc(p.name)}</b>
+      <button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
+      <div class="stat"><span>التليفون</span><b>${esc(p.phone || "—")}</b></div>
+      <div class="stat"><span>السن</span><b>${p.age != null ? p.age : "—"}</b></div>
+      <div class="stat"><span>إجمالي المدفوع</span><b>${money(paid)}</b></div>
+      <div class="stat"><span>إجمالي الباقي</span><b>${money(rem)}</b></div>
+    </div>
+    <button class="fab" onclick="caseFormFor('${p.id}')">+ حالة جديدة للمريض ده</button>
+    <h2 class="sec">الحالات (${cs.length})</h2>
+    ${cs.length ? cs.map(c => caseCard(c, true)).join("") : '<div class="card muted">لا توجد حالات</div>'}
+    <h2 class="sec">المواعيد (${appts.length})</h2>
+    ${appts.length ? appts.map(apptCard).join("") : '<div class="card muted">لا توجد مواعيد</div>'}
+    <button class="btn ghost" style="width:100%" onclick="apptForm('', '${p.id}')">+ حجز / متابعة للمريض ده</button>
+    ${ortho.length ? `<h2 class="sec">تقويم الأسنان</h2>` + ortho.map(orthoCard).join("") : ""}`;
+}
+function caseFormFor(patientId) {
+  caseForm("");
+  const sel = document.getElementById("cf-patient");
+  if (sel) sel.value = patientId;
+}
+function patientForm(id) {
+  const p = id ? patientById(id) : null;
+  openModal(`${modalHead(p ? "تعديل مريض" : "مريض جديد")}
+    <label class="f">الاسم</label>
+    <input id="pf-name" value="${p ? esc(p.name) : ""}">
+    <div class="grid2">
+      <div><label class="f">رقم التليفون</label><input id="pf-phone" inputmode="tel" value="${p ? esc(p.phone || "") : ""}"></div>
+      <div><label class="f">السن</label><input id="pf-age" type="number" inputmode="numeric" value="${p && p.age != null ? p.age : ""}"></div>
+    </div>
+    <button class="fab" style="margin-top:16px" onclick="savePatient('${id || ""}')">حفظ</button>
+    ${p ? `<button class="btn danger" style="width:100%" onclick="delPatient('${p.id}')">حذف المريض وكل بياناته</button>` : ""}`);
+}
+async function savePatient(id) {
+  const name = document.getElementById("pf-name").value.trim();
+  if (!name) { alert("اكتب اسم المريض"); return; }
+  const row = {
+    name,
+    phone: document.getElementById("pf-phone").value.trim(),
+    age: document.getElementById("pf-age").value === "" ? null : parseInt(document.getElementById("pf-age").value)
+  };
+  if (id) await sb.from("patients").update(row).eq("id", id);
+  else await sb.from("patients").insert(row);
+  closeModal();
+  await refresh();
+}
+async function delPatient(id) {
+  if (!confirm("حذف المريض وكل حالاته ومواعيده؟ الخطوة دي مش هتتراجع")) return;
+  await sb.from("patients").delete().eq("id", id);
+  openPatientId = null;
+  closeModal();
+  await refresh();
+}
+
+/* ============ التقويم ============ */
+function orthoCard(o) {
+  const p = patientById(o.patient_id);
+  return `<div class="card" style="cursor:pointer" onclick="openOrtho('${o.id}')">
+    <div class="row"><b>${esc(p.name)}</b><span class="muted">بدأ ${fmtDateShort(o.start_date)}</span></div>
+    <div class="stat"><span>السعر الكلي</span><b>${money(o.total_price)}</b></div>
+    <div class="stat"><span>المدفوع (شامل المقدم ${money(o.down_payment)})</span><b>${money(orthoPaid(o))}</b></div>
+    <div class="stat"><span>الباقي</span><b>${money(orthoRemaining(o))}</b></div>
+    <div class="muted">القسط الشهري: ${money(o.monthly)}</div>
+  </div>`;
+}
+function viewOrtho() {
+  return `<button class="fab" onclick="orthoForm()">+ حالة تقويم جديدة</button>
+    ${DB.ortho.length ? DB.ortho.map(orthoCard).join("") : '<div class="card muted">لا توجد حالات تقويم مسجلة لسه</div>'}`;
+}
+function openOrtho(id) { openOrthoId = id; render(); }
+function viewOrthoDetail(id) {
+  const o = DB.ortho.find(x => x.id === id);
+  if (!o) return '<div class="card muted">الحالة غير موجودة</div>';
+  const p = patientById(o.patient_id);
+  const pays = DB.opay.filter(x => x.ortho_case_id === id);
+  const visits = DB.ovisits.filter(x => x.ortho_case_id === id);
+  return `<button class="btn ghost small" onclick="go('ortho')">‹ رجوع للتقويم</button>
+    <div class="card" style="margin-top:10px">
+      <div class="row"><b style="font-size:18px">${esc(p.name)}</b>
+      <button class="btn ghost small" onclick="orthoForm('${o.id}')">تعديل</button></div>
+      <div class="stat"><span>تاريخ البداية</span><b>${fmtDateShort(o.start_date)}</b></div>
+      <div class="stat"><span>السعر الكلي</span><b>${money(o.total_price)}</b></div>
+      <div class="stat"><span>المقدم</span><b>${money(o.down_payment)}</b></div>
+      <div class="stat"><span>القسط الشهري</span><b>${money(o.monthly)}</b></div>
+      <div class="stat"><span>إجمالي المدفوع</span><b>${money(orthoPaid(o))}</b></div>
+      <div class="stat"><span>الباقي</span><b>${money(orthoRemaining(o))}</b></div>
+      ${o.notes ? `<div class="muted" style="margin-top:6px">${esc(o.notes)}</div>` : ""}
+    </div>
+    <h2 class="sec">سجل الدفعات (${pays.length})</h2>
+    ${pays.length ? pays.map(x => `<div class="card">
+        <div class="row"><b>${money(x.amount)}</b><span class="muted">${fmtDateShort(x.date)}</span></div>
+        <div class="actions"><button class="btn danger small" onclick="delOrthoPay('${x.id}')">حذف الدفعة</button></div>
+      </div>`).join("") : '<div class="card muted">لا توجد دفعات بعد المقدم</div>'}
+    <button class="fab" onclick="orthoPayForm('${o.id}')">+ دفعة جديدة</button>
+    <h2 class="sec">زيارات الشد والمتابعة (${visits.length})</h2>
+    ${visits.length ? visits.map(x => `<div class="card">
+        <div class="row"><b>${fmtDateShort(x.date)}</b></div>
+        <div>${esc(x.note || "")}</div>
+        <div class="actions"><button class="btn danger small" onclick="delOrthoVisit('${x.id}')">حذف الزيارة</button></div>
+      </div>`).join("") : '<div class="card muted">لا توجد زيارات مسجلة</div>'}
+    <button class="btn ghost" style="width:100%" onclick="orthoVisitForm('${o.id}')">+ زيارة شد / متابعة</button>
+    <div style="height:12px"></div>
+    <button class="btn danger" style="width:100%" onclick="delOrtho('${o.id}')">حذف حالة التقويم دي</button>`;
+}
+function orthoForm(id) {
+  const o = id ? DB.ortho.find(x => x.id === id) : null;
+  openModal(`${modalHead(o ? "تعديل حالة تقويم" : "حالة تقويم جديدة")}
+    <label class="f">المريض</label>
+    <select id="of-patient">${patientOptions(o ? o.patient_id : "", true)}</select>
+    ${quickPatientFields("of")}
+    <label class="f">تاريخ البداية</label>
+    <input id="of-start" type="date" value="${o ? o.start_date : selDate}">
+    <div class="grid2">
+      <div><label class="f">السعر الكلي (ج)</label><input id="of-total" type="number" inputmode="decimal" value="${o ? num(o.total_price) : ""}"></div>
+      <div><label class="f">المقدم (ج)</label><input id="of-down" type="number" inputmode="decimal" value="${o ? num(o.down_payment) : ""}"></div>
+    </div>
+    <label class="f">القسط الشهري (ج)</label>
+    <input id="of-monthly" type="number" inputmode="decimal" value="${o ? num(o.monthly) : ""}">
+    <label class="f">ملاحظات</label>
+    <textarea id="of-notes" rows="2">${o ? esc(o.notes || "") : ""}</textarea>
+    <button class="fab" style="margin-top:16px" onclick="saveOrtho('${id || ""}')">حفظ</button>`);
+}
+async function saveOrtho(id) {
+  const pid = await resolvePatient("of");
+  if (!pid) return;
+  const row = {
+    patient_id: pid,
+    start_date: document.getElementById("of-start").value || selDate,
+    total_price: num(document.getElementById("of-total").value),
+    down_payment: num(document.getElementById("of-down").value),
+    monthly: num(document.getElementById("of-monthly").value),
+    notes: document.getElementById("of-notes").value.trim()
+  };
+  if (id) await sb.from("ortho_cases").update(row).eq("id", id);
+  else await sb.from("ortho_cases").insert(row);
+  closeModal();
+  await refresh();
+}
+async function delOrtho(id) {
+  if (!confirm("حذف حالة التقويم وكل دفعاتها وزياراتها؟")) return;
+  await sb.from("ortho_cases").delete().eq("id", id);
+  openOrthoId = null;
+  await refresh();
+}
+function orthoPayForm(oid) {
+  openModal(`${modalHead("دفعة تقويم جديدة")}
+    <label class="f">التاريخ</label>
+    <input id="opf-date" type="date" value="${selDate}">
+    <label class="f">المبلغ (ج)</label>
+    <input id="opf-amount" type="number" inputmode="decimal">
+    <button class="fab" style="margin-top:16px" onclick="saveOrthoPay('${oid}')">حفظ الدفعة</button>`);
+}
+async function saveOrthoPay(oid) {
+  const amount = num(document.getElementById("opf-amount").value);
+  if (!amount) { alert("اكتب مبلغ الدفعة"); return; }
+  await sb.from("ortho_payments").insert({
+    ortho_case_id: oid,
+    date: document.getElementById("opf-date").value || selDate,
+    amount
+  });
+  closeModal();
+  await refresh();
+}
+async function delOrthoPay(id) {
+  if (!confirm("حذف الدفعة دي؟")) return;
+  await sb.from("ortho_payments").delete().eq("id", id);
+  await refresh();
+}
+function orthoVisitForm(oid) {
+  openModal(`${modalHead("زيارة شد / متابعة")}
+    <label class="f">التاريخ</label>
+    <input id="ovf-date" type="date" value="${selDate}">
+    <label class="f">ملاحظة</label>
+    <textarea id="ovf-note" rows="2" placeholder="مثال: شد الأسلاك، تغيير المطاط..."></textarea>
+    <button class="fab" style="margin-top:16px" onclick="saveOrthoVisit('${oid}')">حفظ الزيارة</button>`);
+}
+async function saveOrthoVisit(oid) {
+  await sb.from("ortho_visits").insert({
+    ortho_case_id: oid,
+    date: document.getElementById("ovf-date").value || selDate,
+    note: document.getElementById("ovf-note").value.trim()
+  });
+  closeModal();
+  await refresh();
+}
+async function delOrthoVisit(id) {
+  if (!confirm("حذف الزيارة دي؟")) return;
+  await sb.from("ortho_visits").delete().eq("id", id);
+  await refresh();
+}
+
+/* ============ المصروفات ============ */
+function viewExpenses() {
+  // من غير أي سطر إجمالي هنا - الإجماليات عند الدكتور بس
+  return `<button class="fab" onclick="expenseForm()">+ مصروف جديد</button>
+    ${DB.expenses.length ? DB.expenses.map(expenseCard).join("") : '<div class="card muted">لا توجد مصروفات مسجلة</div>'}`;
+}
+function expenseForm(id) {
+  const e = id ? DB.expenses.find(x => x.id === id) : null;
+  openModal(`${modalHead(e ? "تعديل مصروف" : "مصروف جديد")}
+    <label class="f">التاريخ</label>
+    <input id="ef-date" type="date" value="${e ? e.date : selDate}">
+    <label class="f">البيان</label>
+    <input id="ef-item" placeholder="مثال: إيجار، مرتب، خامات..." value="${e ? esc(e.item || "") : ""}">
+    <label class="f">المبلغ (ج)</label>
+    <input id="ef-amount" type="number" inputmode="decimal" value="${e ? num(e.amount) : ""}">
+    <button class="fab" style="margin-top:16px" onclick="saveExpense('${id || ""}')">حفظ</button>`);
+}
+async function saveExpense(id) {
+  const row = {
+    date: document.getElementById("ef-date").value || selDate,
+    item: document.getElementById("ef-item").value.trim(),
+    amount: num(document.getElementById("ef-amount").value)
+  };
+  if (id) await sb.from("expenses").update(row).eq("id", id);
+  else await sb.from("expenses").insert(row);
+  closeModal();
+  await refresh();
+}
+async function delExpense(id) {
+  if (!confirm("حذف المصروف ده؟")) return;
+  await sb.from("expenses").delete().eq("id", id);
+  await refresh();
+}
+
+/* ============ الإجمالي (الدكتور فقط) ============ */
+function periodRange() {
+  if (totalsMode === "daily") return { start: totalsDate, end: totalsDate, label: fmtDate(totalsDate) };
+  if (totalsMode === "monthly") {
+    const y = totalsMonth.getFullYear(), m = totalsMonth.getMonth();
+    return { start: isoOf(new Date(y, m, 1)), end: isoOf(new Date(y, m + 1, 0)),
+      label: totalsMonth.toLocaleDateString("ar-EG", { month: "long", year: "numeric" }) };
+  }
+  return { start: totalsYear + "-01-01", end: totalsYear + "-12-31", label: "سنة " + totalsYear };
+}
+function inRange(d, r) { return d >= r.start && d <= r.end; }
+function viewTotals() {
+  const r = periodRange();
+  const cs = DB.cases.filter(c => inRange(c.date, r));
+  const income = cs.reduce((s, c) => s + num(c.paid), 0) +
+    DB.opay.filter(x => inRange(x.date, r)).reduce((s, x) => s + num(x.amount), 0) +
+    DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + num(o.down_payment), 0);
+  const exp = DB.expenses.filter(e => inRange(e.date, r)).reduce((s, e) => s + num(e.amount), 0);
+  const outstanding = cs.reduce((s, c) => s + caseRemaining(c), 0) +
+    DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + orthoRemaining(o), 0);
+  const appts = DB.appointments.filter(a => inRange(a.date, r));
+  let picker = "";
+  if (totalsMode === "daily") {
+    picker = `<input type="date" value="${totalsDate}" onchange="totalsDate=this.value;render()">`;
+  } else if (totalsMode === "monthly") {
+    picker = `<div class="row" style="display:flex;justify-content:space-between;align-items:center">
+      <button class="btn ghost small" onclick="totalsNav(-1)">‹ اللي قبله</button><b>${r.label}</b>
+      <button class="btn ghost small" onclick="totalsNav(1)">اللي بعده ›</button></div>`;
+  } else {
+    picker = `<div class="row" style="display:flex;justify-content:space-between;align-items:center">
+      <button class="btn ghost small" onclick="totalsNav(-1)">‹ اللي قبلها</button><b>${r.label}</b>
+      <button class="btn ghost small" onclick="totalsNav(1)">اللي بعدها ›</button></div>`;
+  }
+  return `<div class="seg">
+      <button class="${totalsMode === "daily" ? "active" : ""}" onclick="totalsSetMode('daily')">يومي</button>
+      <button class="${totalsMode === "monthly" ? "active" : ""}" onclick="totalsSetMode('monthly')">شهري</button>
+      <button class="${totalsMode === "yearly" ? "active" : ""}" onclick="totalsSetMode('yearly')">سنوي</button>
+    </div>
+    <div class="card">${picker}</div>
+    <div class="card" style="border-color:#C9A227">
+      <b>إجمالي الفترة — ${esc(r.label)}</b>
+      <div class="stat"><span>الدخل (مدفوعات الحالات + دفعات التقويم)</span><b>${money(income)}</b></div>
+      <div class="stat"><span>المصروفات</span><b>${money(exp)}</b></div>
+      <div class="stat"><span>الباقي المستحق (حالات + تقويم)</span><b>${money(outstanding)}</b></div>
+      <div class="stat"><span>الصافي</span><b>${money(income - exp)}</b></div>
+      <div class="stat"><span>عدد الحالات</span><b>${cs.length}</b></div>
+      <div class="stat"><span>حالات جديدة</span><b>${cs.filter(c => c.kind === "new").length}</b></div>
+      <div class="stat"><span>حالات متابعة</span><b>${cs.filter(c => c.kind === "followup").length}</b></div>
+      <div class="stat"><span>حجوزات جديدة في الفترة</span><b>${appts.filter(a => a.kind === "booking").length}</b></div>
+      <div class="stat"><span>متابعات في الفترة</span><b>${appts.filter(a => a.kind === "followup").length}</b></div>
+    </div>`;
+}
+function totalsSetMode(m) { totalsMode = m; render(); }
+function totalsNav(dir) {
+  if (totalsMode === "monthly") totalsMonth = new Date(totalsMonth.getFullYear(), totalsMonth.getMonth() + dir, 1);
+  else if (totalsMode === "yearly") totalsYear += dir;
+  render();
+}
+
+/* ============ البداية ============ */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+(async function init() {
+  if (NEEDS_SETUP) { show("setup-screen"); return; }
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) { me = data.session.user; await enterApp(); }
+  else show("auth-screen");
+})();
+</script>
+</body>
+</html>
