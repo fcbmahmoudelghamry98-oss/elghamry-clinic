@@ -1008,8 +1008,8 @@ function viewTotals() {
     DB.opay.filter(x => inRange(x.date, r)).reduce((s, x) => s + num(x.amount), 0) +
     DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + num(o.down_payment), 0);
   const exp = DB.expenses.filter(e => inRange(e.date, r)).reduce((s, e) => s + num(e.amount), 0);
-  const outstanding = cs.reduce((s, c) => s + caseRemaining(c), 0) +
-    DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + orthoRemaining(o), 0);
+  const outCases = cs.reduce((s, c) => s + caseRemaining(c), 0);
+  const outOrtho = DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + orthoRemaining(o), 0);
   const appts = DB.appointments.filter(a => inRange(a.date, r));
   let picker = "";
   if (totalsMode === "daily") {
@@ -1033,7 +1033,8 @@ function viewTotals() {
       <b>إجمالي الفترة — ${esc(r.label)}</b>
       <div class="stat"><span>الدخل (مدفوعات الحالات + دفعات التقويم)</span><b>${money(income)}</b></div>
       <div class="stat"><span>المصروفات</span><b>${money(exp)}</b></div>
-      <div class="stat"><span>الباقي المستحق (حالات + تقويم)</span><b>${money(outstanding)}</b></div>
+      <div class="stat"><span>باقي الحالات العادية</span><b>${money(outCases)}</b></div>
+      <div class="stat"><span>باقي حالات التقويم</span><b>${money(outOrtho)}</b></div>
       <div class="stat"><span>الصافي</span><b>${money(income - exp)}</b></div>
       <div class="stat"><span>عدد الحالات</span><b>${cs.length}</b></div>
       <div class="stat"><span>حالات جديدة</span><b>${cs.filter(c => c.kind === "new").length}</b></div>
