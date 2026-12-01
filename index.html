@@ -207,7 +207,7 @@ if (!NEEDS_SETUP) sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABA
 /* ============ الحالة العامة ============ */
 let me = null;              // مستخدم Auth الحالي
 let myRole = "assistant";   // الدور من جدول profiles
-let DB = { patients: [], cases: [], photos: [], expenses: [], appointments: [], ortho: [], opay: [], ovisits: [] };
+let DB = { patients: [], cases: [], photos: [], expenses: [], appointments: [], ortho: [], opay: [], ovisits: [], ophotos: [] };
 let photoUrls = {};         // path -> signed url
 let currentTab = "today";
 let selDate = todayISO();   // يوم صفحة اليوم
@@ -264,6 +264,7 @@ function orthoPaid(o) {
 }
 function orthoRemaining(o) { return num(o.total_price) - orthoPaid(o); }
 function photosOf(caseId) { return DB.photos.filter(x => x.case_id === caseId); }
+function ophotosOf(orthoId) { return DB.ophotos.filter(x => x.ortho_case_id === orthoId); }
 function isDoctor() { return myRole === "doctor"; }
 
 /* ============ الدخول والحساب ============ */
@@ -321,7 +322,7 @@ async function doLogout() {
 
 /* ============ تحميل البيانات ============ */
 async function loadAll() {
-  const [patients, cases, photos, expenses, appointments, ortho, opay, ovisits] = await Promise.all([
+  const [patients, cases, photos, expenses, appointments, ortho, opay, ovisits, ophotos] = await Promise.all([
     sb.from("patients").select("*").order("created_at", { ascending: false }),
     sb.from("cases").select("*").order("date", { ascending: false }),
     sb.from("case_photos").select("*").order("created_at", { ascending: true }),
@@ -329,19 +330,21 @@ async function loadAll() {
     sb.from("appointments").select("*").order("date", { ascending: true }),
     sb.from("ortho_cases").select("*").order("start_date", { ascending: false }),
     sb.from("ortho_payments").select("*").order("date", { ascending: false }),
-    sb.from("ortho_visits").select("*").order("date", { ascending: false })
+    sb.from("ortho_visits").select("*").order("date", { ascending: false }),
+    sb.from("ortho_photos").select("*").order("created_at", { ascending: true })
   ]);
   DB = {
     patients: patients.data || [], cases: cases.data || [], photos: photos.data || [],
     expenses: expenses.data || [], appointments: appointments.data || [],
-    ortho: ortho.data || [], opay: opay.data || [], ovisits: ovisits.data || []
+    ortho: ortho.data || [], opay: opay.data || [], ovisits: ovisits.data || [],
+    ophotos: ophotos.data || []
   };
-  // روابط موقعة لصور الحالات
+  // روابط موقعة لصور الحالات والتقويم
   photoUrls = {};
-  if (DB.photos.length) {
-    const paths = DB.photos.map(p => p.path);
-    const { data } = await sb.storage.from("case-photos").createSignedUrls(paths, 60 * 60 * 24 * 30);
-    (data || []).forEach((d, i) => { if (d && d.signedUrl) photoUrls[paths[i]] = d.signedUrl; });
+  const allPaths = DB.photos.map(p => p.path).concat(DB.ophotos.map(p => p.path));
+  if (allPaths.length) {
+    const { data } = await sb.storage.from("case-photos").createSignedUrls(allPaths, 60 * 60 * 24 * 30);
+    (data || []).forEach((d, i) => { if (d && d.signedUrl) photoUrls[allPaths[i]] = d.signedUrl; });
   }
 }
 async function refresh() { await loadAll(); render(); }
@@ -765,12 +768,14 @@ async function delPatient(id) {
 /* ============ التقويم ============ */
 function orthoCard(o) {
   const p = patientById(o.patient_id);
+  const oph = ophotosOf(o.id);
   return `<div class="card" style="cursor:pointer" onclick="openOrtho('${o.id}')">
     <div class="row"><b>${esc(p.name)}</b><span class="muted">بدأ ${fmtDateShort(o.start_date)}</span></div>
     <div class="stat"><span>السعر الكلي</span><b>${money(o.total_price)}</b></div>
     <div class="stat"><span>المدفوع (شامل المقدم ${money(o.down_payment)})</span><b>${money(orthoPaid(o))}</b></div>
     <div class="stat"><span>الباقي</span><b>${money(orthoRemaining(o))}</b></div>
     <div class="muted">القسط الشهري: ${money(o.monthly)}</div>
+    ${oph.length ? `<div class="thumbs">${oph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="event.stopPropagation();viewOrthoPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
   </div>`;
 }
 function viewOrtho() {
@@ -784,6 +789,7 @@ function viewOrthoDetail(id) {
   const p = patientById(o.patient_id);
   const pays = DB.opay.filter(x => x.ortho_case_id === id);
   const visits = DB.ovisits.filter(x => x.ortho_case_id === id);
+  const oph = ophotosOf(id);
   return `<button class="btn ghost small" onclick="go('ortho')">‹ رجوع للتقويم</button>
     <div class="card" style="margin-top:10px">
       <div class="row"><b style="font-size:18px">${esc(p.name)}</b>
@@ -795,6 +801,12 @@ function viewOrthoDetail(id) {
       <div class="stat"><span>إجمالي المدفوع</span><b>${money(orthoPaid(o))}</b></div>
       <div class="stat"><span>الباقي</span><b>${money(orthoRemaining(o))}</b></div>
       ${o.notes ? `<div class="muted" style="margin-top:6px">${esc(o.notes)}</div>` : ""}
+    </div>
+    <h2 class="sec">صور الحالة (${oph.length})</h2>
+    <div class="card">
+      ${oph.length ? `<div class="thumbs">${oph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" onclick="viewOrthoPhoto('${x.id}')"><button class="del" title="حذف الصورة" onclick="delOrthoPhoto('${x.id}')">✕</button></span>`).join("")}</div>` : '<div class="muted">لا توجد صور لسه</div>'}
+      <label class="f">إضافة صور الحالة / الأشعات (كاميرا أو معرض)</label>
+      <input type="file" accept="image/*" multiple onchange="addOrthoPhotos('${o.id}', this)">
     </div>
     <h2 class="sec">سجل الدفعات (${pays.length})</h2>
     ${pays.length ? pays.map(x => `<div class="card">
@@ -814,6 +826,7 @@ function viewOrthoDetail(id) {
 }
 function orthoForm(id) {
   const o = id ? DB.ortho.find(x => x.id === id) : null;
+  const oph = o ? ophotosOf(o.id) : [];
   openModal(`${modalHead(o ? "تعديل حالة تقويم" : "حالة تقويم جديدة")}
     <label class="f">المريض</label>
     <select id="of-patient">${patientOptions(o ? o.patient_id : "", true)}</select>
@@ -828,6 +841,9 @@ function orthoForm(id) {
     <input id="of-monthly" type="number" inputmode="decimal" value="${o ? num(o.monthly) : ""}">
     <label class="f">ملاحظات</label>
     <textarea id="of-notes" rows="2">${o ? esc(o.notes || "") : ""}</textarea>
+    <label class="f">صور الحالة / الأشعات (كاميرا أو معرض — اختياري)</label>
+    <input id="of-photos" type="file" accept="image/*" multiple>
+    ${oph.length ? `<div class="thumbs">${oph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" onclick="viewOrthoPhoto('${x.id}')"><button class="del" title="حذف الصورة" onclick="delOrthoPhoto('${x.id}')">✕</button></span>`).join("")}</div>` : ""}
     <button class="fab" style="margin-top:16px" onclick="saveOrtho('${id || ""}')">حفظ</button>`);
 }
 async function saveOrtho(id) {
@@ -841,13 +857,24 @@ async function saveOrtho(id) {
     monthly: num(document.getElementById("of-monthly").value),
     notes: document.getElementById("of-notes").value.trim()
   };
-  if (id) await sb.from("ortho_cases").update(row).eq("id", id);
-  else await sb.from("ortho_cases").insert(row);
+  let orthoId = id;
+  if (id) {
+    const { error } = await sb.from("ortho_cases").update(row).eq("id", id);
+    if (error) { alert("حصلت مشكلة في حفظ حالة التقويم"); return; }
+  } else {
+    const { data, error } = await sb.from("ortho_cases").insert(row).select().single();
+    if (error) { alert("حصلت مشكلة في حفظ حالة التقويم"); return; }
+    orthoId = data.id;
+  }
+  const files = document.getElementById("of-photos").files;
+  if (files && files.length) await uploadOrthoPhotos(orthoId, files);
   closeModal();
   await refresh();
 }
 async function delOrtho(id) {
-  if (!confirm("حذف حالة التقويم وكل دفعاتها وزياراتها؟")) return;
+  if (!confirm("حذف حالة التقويم وكل دفعاتها وزياراتها وصورها؟")) return;
+  const oph = ophotosOf(id);
+  if (oph.length) await sb.storage.from("case-photos").remove(oph.map(x => x.path));
   await sb.from("ortho_cases").delete().eq("id", id);
   openOrthoId = null;
   await refresh();
@@ -896,6 +923,36 @@ async function saveOrthoVisit(oid) {
 async function delOrthoVisit(id) {
   if (!confirm("حذف الزيارة دي؟")) return;
   await sb.from("ortho_visits").delete().eq("id", id);
+  await refresh();
+}
+
+/* ============ صور التقويم ============ */
+async function uploadOrthoPhotos(orthoId, files) {
+  for (const f of files) {
+    const safe = f.name.replace(/[^\w.\-]+/g, "_");
+    const path = "ortho/" + orthoId + "/" + Date.now() + "-" + Math.floor(Math.random() * 1e6) + "-" + safe;
+    const { error } = await sb.storage.from("case-photos").upload(path, f, { contentType: f.type || "image/jpeg" });
+    if (!error) await sb.from("ortho_photos").insert({ ortho_case_id: orthoId, path });
+  }
+}
+async function addOrthoPhotos(orthoId, input) {
+  if (input.files && input.files.length) {
+    await uploadOrthoPhotos(orthoId, input.files);
+    await refresh();
+  }
+}
+function viewOrthoPhoto(photoId) {
+  const p = DB.ophotos.find(x => x.id === photoId);
+  if (!p || !photoUrls[p.path]) return;
+  document.getElementById("viewer-img").src = photoUrls[p.path];
+  document.getElementById("viewer").classList.add("open");
+}
+async function delOrthoPhoto(photoId) {
+  if (!confirm("حذف الصورة دي؟")) return;
+  const p = DB.ophotos.find(x => x.id === photoId);
+  if (p) await sb.storage.from("case-photos").remove([p.path]);
+  await sb.from("ortho_photos").delete().eq("id", photoId);
+  closeModal();
   await refresh();
 }
 

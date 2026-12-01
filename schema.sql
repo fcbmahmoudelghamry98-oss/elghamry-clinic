@@ -83,6 +83,13 @@ create table if not exists public.ortho_visits (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.ortho_photos (
+  id uuid primary key default gen_random_uuid(),
+  ortho_case_id uuid not null references public.ortho_cases (id) on delete cascade,
+  path text not null,
+  created_at timestamptz not null default now()
+);
+
 -- ---------- صلاحية أول حساب = الدكتور ----------
 -- أي حساب بيتسجل: لو لسه مفيش دكتور في النظام بيبقى هو الدكتور،
 -- وأي حساب بعد كده بيبقى مساعدة تلقائياً
@@ -124,6 +131,7 @@ alter table public.appointments enable row level security;
 alter table public.ortho_cases enable row level security;
 alter table public.ortho_payments enable row level security;
 alter table public.ortho_visits enable row level security;
+alter table public.ortho_photos enable row level security;
 
 drop policy if exists "authenticated full access" on public.profiles;
 drop policy if exists "authenticated full access" on public.patients;
@@ -134,6 +142,7 @@ drop policy if exists "authenticated full access" on public.appointments;
 drop policy if exists "authenticated full access" on public.ortho_cases;
 drop policy if exists "authenticated full access" on public.ortho_payments;
 drop policy if exists "authenticated full access" on public.ortho_visits;
+drop policy if exists "authenticated full access" on public.ortho_photos;
 
 create policy "authenticated full access" on public.profiles
   for all to authenticated using (true) with check (true);
@@ -153,6 +162,10 @@ create policy "authenticated full access" on public.ortho_payments
   for all to authenticated using (true) with check (true);
 create policy "authenticated full access" on public.ortho_visits
   for all to authenticated using (true) with check (true);
+create policy "authenticated full access" on public.ortho_photos
+  for all to authenticated using (true) with check (true);
+
+grant select, insert, update, delete on public.ortho_photos to authenticated;
 
 -- ---------- مخزن صور الحالات والأشعات ----------
 
