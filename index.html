@@ -1008,8 +1008,8 @@ function viewTotals() {
     DB.opay.filter(x => inRange(x.date, r)).reduce((s, x) => s + num(x.amount), 0) +
     DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + num(o.down_payment), 0);
   const exp = DB.expenses.filter(e => inRange(e.date, r)).reduce((s, e) => s + num(e.amount), 0);
-  const outCases = cs.reduce((s, c) => s + caseRemaining(c), 0);
-  const outOrtho = DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + orthoRemaining(o), 0);
+  const outCases = DB.cases.reduce((s, c) => s + caseRemaining(c), 0);
+  const outOrtho = DB.ortho.reduce((s, o) => s + orthoRemaining(o), 0);
   const appts = DB.appointments.filter(a => inRange(a.date, r));
   let picker = "";
   if (totalsMode === "daily") {
