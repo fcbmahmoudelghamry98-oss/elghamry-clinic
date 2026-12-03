@@ -409,7 +409,17 @@ function quickPatientFields(prefix) {
 }
 async function resolvePatient(prefix) {
   const sel = document.getElementById(prefix + "-patient");
-  if (sel && sel.value) return sel.value;
+  if (sel && sel.value) {
+    const qphone = ((document.getElementById(prefix + "-qphone") || {}).value || "").trim();
+    const qage = (document.getElementById(prefix + "-qage") || {}).value || "";
+    if (qphone || qage !== "") {
+      const upd = {};
+      if (qphone) upd.phone = qphone;
+      if (qage !== "") upd.age = parseInt(qage);
+      await sb.from("patients").update(upd).eq("id", sel.value);
+    }
+    return sel.value;
+  }
   const name = (document.getElementById(prefix + "-qname") || {}).value || "";
   if (!name.trim()) { alert("اختر مريضاً أو اكتب اسم مريض جديد"); return null; }
   const phone = (document.getElementById(prefix + "-qphone") || {}).value || "";
@@ -752,8 +762,9 @@ async function savePatient(id) {
     phone: document.getElementById("pf-phone").value.trim(),
     age: document.getElementById("pf-age").value === "" ? null : parseInt(document.getElementById("pf-age").value)
   };
-  if (id) await sb.from("patients").update(row).eq("id", id);
-  else await sb.from("patients").insert(row);
+  const { error } = id ? await sb.from("patients").update(row).eq("id", id)
+    : await sb.from("patients").insert(row);
+  if (error) { alert("حصلت مشكلة في الحفظ، حاول تاني"); return; }
   closeModal();
   await refresh();
 }
