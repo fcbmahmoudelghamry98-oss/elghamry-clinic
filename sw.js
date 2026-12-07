@@ -35,7 +35,7 @@ async function networkFirstNavigation(request) {
   try {
     const fresh = await Promise.race([
       fetch(request),
-      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))
     ]);
     if (fresh && fresh.status === 200) {
       cache.put("./index.html", fresh.clone());
