@@ -381,6 +381,7 @@
   .iconbtn { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--line); font-size: 17px; text-decoration: none; flex: none; }
   .iconbtn.wa { background: #E7F6EC; border-color: #BFE6CC; }
   .alertstrip { background: #FBEEEE; border: 1px solid #EFC9C9; color: var(--due); font-weight: 800; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; }
+  .alertstrip.ok { background: #EAF4EC; border-color: #CBE3D0; color: #2E6B3E; }
   .pickrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: right; background: none; border: none; border-bottom: 1px solid var(--line); padding: 10px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
   .pickrow:last-child { border-bottom: none; }
 </style>
@@ -1571,7 +1572,7 @@ function viewPatientDetail(id) {
       </div>
       ${p.phone ? `<a class="iconbtn" href="tel:+${waNumber(p.phone)}" aria-label="اتصال">📞</a><a class="iconbtn wa" href="https://wa.me/${waNumber(p.phone)}" target="_blank" aria-label="واتساب">💬</a>` : ""}
     </div>
-    ${HAS_PATEXT && p.medications ? `<div class="alertstrip">⚠ أدوية وحالات مهمة: ${esc(p.medications)}</div>` : ""}
+    ${HAS_PATEXT ? (p.medications ? `<div class="alertstrip">⚠ أدوية وحالات مهمة: ${esc(p.medications)}</div>` : `<div class="alertstrip ok">✓ المريض لا يأخذ أدوية</div>`) : ""}
     <div class="card">
       ${isDoctor() ? `<div class="sum3">
         <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(t.total)}</div></div>
