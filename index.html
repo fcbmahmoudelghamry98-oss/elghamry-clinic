@@ -126,6 +126,47 @@
   .hidden { display: none !important; }
   .err { color: #b3261e; font-size: 14px; margin-top: 8px; min-height: 18px; }
   .ok-note { background: #f3ead0; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+  /* ===== شكل جديد مستوحى من التصميم المرجعي ===== */
+  .card { border-radius: 20px; border-color: #f0e7cd; box-shadow: 0 2px 10px rgba(120,95,20,.07); padding: 14px 16px; }
+  .dchip { flex: 0 0 auto; width: 52px; text-align: center; background: #f6efdb; border-radius: 14px; padding: 7px 2px 5px; color: #6d5510; }
+  .dchip b { display: block; font-size: 17px; line-height: 1.15; }
+  .dchip span { font-size: 11px; font-weight: 700; }
+  .srow { display: flex; gap: 10px; align-items: flex-start; }
+  .srow .grow { flex: 1; min-width: 0; }
+  .srow .amt { text-align: left; flex: 0 0 auto; }
+  .srow .amt b { font-size: 17px; display: block; }
+  .chip { display: inline-block; font-size: 11.5px; font-weight: 800; padding: 2px 10px; border-radius: 20px; margin-top: 4px; }
+  .chip.ok { background: #e2f2e6; color: #1d6b31; }
+  .chip.due { background: #fbe7e4; color: #b3261e; }
+  .chip.pre { background: #f3ead0; color: #6d5510; }
+  .bar { height: 9px; background: #f1ead6; border-radius: 20px; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg,#dcbc4e,#C9A227); border-radius: 20px; }
+  .sum3 { display: flex; text-align: center; }
+  .sum3 > div { flex: 1; }
+  .sum3 .lbl { font-size: 12.5px; color: #8a8378; font-weight: 700; }
+  .sum3 .val { font-size: 19px; font-weight: 800; margin-top: 2px; }
+  .val.green { color: #1d6b31; } .val.red { color: #b3261e; }
+  .darkcard { background: #26221a; color: #f7f1de; border: none; border-radius: 22px; }
+  .darkcard .muted { color: #bdb294; }
+  .darkcard .big { font-size: 34px; font-weight: 800; }
+  .darkcard .cols { display: flex; border-top: 1px solid #453e2e; margin-top: 12px; padding-top: 10px; }
+  .darkcard .cols > div { flex: 1; text-align: center; }
+  .catgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .catgrid .cc { background: #fff; border: 1px solid #f0e7cd; border-radius: 16px; padding: 10px 6px; text-align: center; }
+  .catgrid .cc .n { font-size: 12px; color: #8a8378; font-weight: 700; }
+  .catgrid .cc .v { font-size: 16px; font-weight: 800; margin-top: 2px; }
+  .ptabs { display: flex; gap: 6px; background: #efe8d2; padding: 4px; border-radius: 14px; margin: 12px 0; }
+  .ptabs button { flex: 1; border: none; background: none; padding: 8px 4px; border-radius: 10px; font-weight: 800; font-size: 14px; color: #6d5510; }
+  .ptabs button.active { background: #26221a; color: #fff; }
+  .bars6 { display: flex; align-items: flex-end; gap: 8px; height: 130px; margin-top: 8px; }
+  .bars6 .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bars6 .col i { display: block; width: 100%; max-width: 44px; background: #e9dfc2; border-radius: 10px 10px 4px 4px; min-height: 6px; }
+  .bars6 .col.cur i { background: linear-gradient(180deg,#dcbc4e,#C9A227); }
+  .bars6 .col span { font-size: 11px; color: #8a8378; font-weight: 700; }
+  .bars6 .col.cur span { color: #6d5510; }
+  .trow { margin-bottom: 12px; }
+  .trow .tr { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; }
+  .trow .bar { margin-top: 5px; }
 </style>
 </head>
 <body>
@@ -214,6 +255,8 @@ let selDate = todayISO();   // يوم صفحة اليوم
 let monthCursor = firstOfMonth(new Date()); // شهر قائمة أيام الشهر
 let monthOpen = false;      // قائمة أيام الشهر مطوية افتراضياً
 let patientSearch = "";
+let patientTab = "sessions"; // تبويب داخل صفحة المريض: جلسات / مدفوعات / متابعات
+let expMonth = firstOfMonth(new Date()); // شهر صفحة المصاريف
 let openPatientId = null;   // صفحة مريض مفتوحة
 let openOrthoId = null;     // صفحة حالة تقويم مفتوحة
 let totalsMode = "daily";   // يومي / شهري / سنوي
@@ -266,6 +309,56 @@ function orthoRemaining(o) { return num(o.total_price) - orthoPaid(o); }
 function photosOf(caseId) { return DB.photos.filter(x => x.case_id === caseId); }
 function ophotosOf(orthoId) { return DB.ophotos.filter(x => x.ortho_case_id === orthoId); }
 function isDoctor() { return myRole === "doctor"; }
+
+/* ============ أدوات الشكل الجديد ============ */
+function dateChip(iso) {
+  if (!iso) return "";
+  const d = parseDate(iso);
+  return `<div class="dchip"><b>${d.getDate().toLocaleString("ar-EG", { useGrouping: false })}</b><span>${d.toLocaleDateString("ar-EG", { month: "short" })}</span></div>`;
+}
+function caseChip(c) {
+  const rem = caseRemaining(c);
+  if (rem > 0) return `<span class="chip due">باقي ${money(rem)}</span>`;
+  if (num(c.account) > 0) return '<span class="chip ok">مسدد</span>';
+  return "";
+}
+function expCategory(item) {
+  const s = String(item || "");
+  if (/إيجار|ايجار/.test(s)) return "إيجار";
+  if (/مرتب|راتب|أجر|اجر/.test(s)) return "مرتبات";
+  if (/كهرب|مياه|مايه|نور|غاز/.test(s)) return "كهربا ومياه";
+  if (/صيانة|صيانه|تصليح/.test(s)) return "صيانة";
+  if (/مواد|خامات|كومبوزيت|حشو|أدوات|ادوات|مستهلكات|معمل/.test(s)) return "مواد";
+  return "أخرى";
+}
+function patientTotals(pid) {
+  const cs = DB.cases.filter(c => c.patient_id === pid);
+  const os = DB.ortho.filter(o => o.patient_id === pid);
+  const total = cs.reduce((s, c) => s + num(c.account), 0) + os.reduce((s, o) => s + num(o.total_price), 0);
+  const paid = cs.reduce((s, c) => s + num(c.paid), 0) + os.reduce((s, o) => s + orthoPaid(o), 0);
+  return { total, paid, rem: total - paid };
+}
+function fileNo(pid) {
+  const sorted = [...DB.patients].sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+  const i = sorted.findIndex(p => p.id === pid);
+  return i >= 0 ? i + 1 : 0;
+}
+function procCategory(name) {
+  const s = String(name || "");
+  if (/تركيب|طربوش|طرابيش|كراون|زيركون|بورسلين/.test(s)) return "تركيبات";
+  if (/عصب/.test(s)) return "علاج عصب";
+  if (/حشو/.test(s)) return "حشو";
+  if (/تنظيف|تنضيف|جير/.test(s)) return "تنظيف وتلميع";
+  if (/خلع/.test(s)) return "خلع";
+  if (/زراع/.test(s)) return "زراعة";
+  return "أخرى";
+}
+function incomeBetween(start, end) {
+  const inR = d => d >= start && d <= end;
+  return DB.cases.filter(c => inR(c.date)).reduce((s, c) => s + num(c.paid), 0) +
+    DB.opay.filter(x => inR(x.date)).reduce((s, x) => s + num(x.amount), 0) +
+    DB.ortho.filter(o => inR(o.start_date)).reduce((s, o) => s + num(o.down_payment), 0);
+}
 
 /* ============ الدخول والحساب ============ */
 function show(id) {
@@ -351,11 +444,11 @@ async function refresh() { await loadAll(); render(); }
 
 /* ============ التنقل ============ */
 const TABS = [
-  { id: "cases", label: "اليوم والحالات" },
+  { id: "cases", label: "النهاردة" },
   { id: "patients", label: "المرضى" },
   { id: "ortho", label: "التقويم" },
   { id: "expenses", label: "المصروفات" },
-  { id: "totals", label: "الإجمالي", doctorOnly: true }
+  { id: "totals", label: "التقارير", doctorOnly: true }
 ];
 function buildNav() {
   const nav = document.getElementById("bottom-nav");
@@ -443,14 +536,15 @@ function apptCard(a) {
   const p = patientById(a.patient_id);
   const wa = waLink(a);
   return `<div class="card">
-    <div class="row">
-      <b>${esc(p.name)}</b>
-      <span>
+    <div class="srow">
+      ${dateChip(a.date)}
+      <div class="grow">
+        <b>${esc(p.name)}</b>
         <span class="badge ${a.kind === "booking" ? "" : "follow"}">${a.kind === "booking" ? "حجز جديد" : "متابعة"}</span>
         ${a.done ? '<span class="badge done">تمت ✓</span>' : ""}
-      </span>
+        <div class="muted">${a.time ? "الساعة " + esc(a.time) : "من غير ساعة محددة"}${p.phone ? " · " + esc(p.phone) : ""}</div>
+      </div>
     </div>
-    <div class="muted">${fmtDateShort(a.date)}${a.time ? " · الساعة " + esc(a.time) : ""}${p.phone ? " · " + esc(p.phone) : ""}</div>
     <div class="actions">
       ${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa}">رسالة تذكير واتساب</a>` : ""}
       ${a.done ? "" : `<button class="btn small" onclick="apptDone('${a.id}')">تمت</button>`}
@@ -459,18 +553,22 @@ function apptCard(a) {
     </div>
   </div>`;
 }
-function caseCard(c, showDate) {
+function caseCard(c, inPatient) {
   const p = patientById(c.patient_id);
   const ph = photosOf(c.id);
+  const rem = caseRemaining(c);
   return `<div class="card">
-    <div class="row">
-      <b style="cursor:pointer" onclick="openPatient('${p.id}')">${esc(p.name)}</b>
-      <span class="badge ${c.kind === "new" ? "" : "follow"}">${c.kind === "new" ? "حالة جديدة" : "متابعة"}</span>
+    <div class="srow">
+      ${dateChip(c.date)}
+      <div class="grow">
+        ${inPatient
+          ? `<b>${esc(c.procedure || "جلسة")}</b>`
+          : `<b style="cursor:pointer" onclick="openPatient('${p.id}')">${esc(p.name)}</b>
+             <div>${esc(c.procedure || "")}</div>`}
+        <div class="muted">${c.kind === "new" ? "حالة جديدة" : "متابعة"} · دفع ${money(c.paid)}${rem > 0 ? " · باقي " + money(rem) : ""}</div>
+      </div>
+      <div class="amt"><b>${money(c.account)}</b>${caseChip(c)}</div>
     </div>
-    <div class="muted">${showDate ? fmtDateShort(c.date) + " · " : ""}${esc(c.procedure || "")}</div>
-    <div class="stat"><span>الحساب</span><b>${money(c.account)}</b></div>
-    <div class="stat"><span>دفع</span><b>${money(c.paid)}</b></div>
-    <div class="stat"><span>الباقي</span><b>${money(caseRemaining(c))}</b></div>
     ${ph.length ? `<div class="thumbs">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
     <div class="actions">
       <button class="btn ghost small" onclick="caseForm('${c.id}')">تعديل</button>
@@ -480,8 +578,14 @@ function caseCard(c, showDate) {
 }
 function expenseCard(e) {
   return `<div class="card">
-    <div class="row"><b>${esc(e.item || "")}</b><b class="gold">${money(e.amount)}</b></div>
-    <div class="muted">${fmtDateShort(e.date)}</div>
+    <div class="srow">
+      ${dateChip(e.date)}
+      <div class="grow">
+        <b>${esc(e.item || "")}</b>
+        <div><span class="chip pre">${esc(expCategory(e.item))}</span></div>
+      </div>
+      <div class="amt"><b>${money(e.amount)}</b></div>
+    </div>
     <div class="actions">
       <button class="btn ghost small" onclick="expenseForm('${e.id}')">تعديل</button>
       <button class="btn danger small" onclick="delExpense('${e.id}')">حذف</button>
@@ -691,7 +795,7 @@ function viewPatients() {
       const paid = cs.reduce((s, c) => s + num(c.paid), 0);
       const rem = cs.reduce((s, c) => s + caseRemaining(c), 0);
       return `<div class="card" style="cursor:pointer" onclick="openPatient('${p.id}')">
-        <div class="row"><b>${esc(p.name)}</b><span class="muted">${esc(p.phone || "")}</span></div>
+        <div class="row"><b>${esc(p.name)}</b><span><span class="muted">${esc(p.phone || "")}</span>${DB.ortho.some(o => o.patient_id === p.id) ? ' <span class="badge">تقويم</span>' : ""}</span></div>
         <div class="muted">${cs.length} حالة · دفع ${money(paid)} · باقي ${money(rem)}</div>
       </div>`;
     }).join("") : '<div class="card muted">لا يوجد مرضى</div>'}`;
@@ -699,30 +803,88 @@ function viewPatients() {
 function keepFocus(el) {
   const v = el.value; el.focus(); el.setSelectionRange(v.length, v.length);
 }
-function openPatient(id) { openPatientId = id; render(); }
+function openPatient(id) { openPatientId = id; patientTab = "sessions"; render(); }
+function setPatientTab(t) { patientTab = t; render(); }
 function viewPatientDetail(id) {
   const p = patientById(id);
   const cs = DB.cases.filter(c => c.patient_id === id);
-  const paid = cs.reduce((s, c) => s + num(c.paid), 0);
-  const rem = cs.reduce((s, c) => s + caseRemaining(c), 0);
   const appts = DB.appointments.filter(a => a.patient_id === id);
   const ortho = DB.ortho.filter(o => o.patient_id === id);
+  const t = patientTotals(id);
+  const pct = t.total > 0 ? Math.round(t.paid / t.total * 100) : 0;
+  let body = "";
+  if (patientTab === "sessions") {
+    const visits = DB.ovisits.filter(v => ortho.some(o => o.id === v.ortho_case_id));
+    let rows = "";
+    ortho.forEach(o => {
+      rows += `<div class="card"><div class="srow">
+        ${dateChip(o.start_date)}
+        <div class="grow"><b>تركيب تقويم الأسنان</b>
+          <div class="muted">دفع مقدم ${money(o.down_payment)} · باقي ${money(orthoRemaining(o))}</div></div>
+        <div class="amt"><b>${money(o.total_price)}</b><span class="chip pre">مقدم ${money(o.down_payment)}</span></div>
+      </div></div>`;
+    });
+    rows += cs.map(c => caseCard(c, true)).join("");
+    rows += visits.map(v => `<div class="card"><div class="srow">
+        ${dateChip(v.date)}
+        <div class="grow"><b>${esc(v.note || "زيارة شد ومتابعة")}</b>
+          <div class="muted">تقويم الأسنان</div></div>
+        <div class="amt"><span class="chip pre">تقويم</span></div>
+      </div>
+      <div class="actions"><button class="btn danger small" onclick="delOrthoVisit('${v.id}')">حذف الزيارة</button></div>
+    </div>`).join("");
+    body = `${ortho.length ? ortho.map(o => `<div class="card" style="border-color:#C9A227">
+        <div class="row"><b>حالة تقويم — باقي ${money(orthoRemaining(o))}</b><span class="muted">القسط الشهري ${money(o.monthly)}</span></div>
+        <div class="actions">
+          <button class="btn small" onclick="openOrtho('${o.id}')">فتح حالة التقويم (دفعات وصور)</button>
+          <button class="btn ghost small" onclick="orthoPayForm('${o.id}')">+ دفعة</button>
+          <button class="btn ghost small" onclick="orthoVisitForm('${o.id}')">+ زيارة شد</button>
+        </div>
+      </div>`).join("") : ""}
+      ${rows || '<div class="card muted">لا توجد جلسات لسه</div>'}
+      <button class="fab" onclick="caseFormFor('${p.id}')">+ إضافة جلسة جديدة</button>`;
+  } else if (patientTab === "payments") {
+    const pays = [];
+    cs.forEach(c => { if (num(c.paid) > 0) pays.push({ date: c.date, label: c.procedure || "حالة", amount: num(c.paid) }); });
+    ortho.forEach(o => {
+      if (num(o.down_payment) > 0) pays.push({ date: o.start_date, label: "مقدم تقويم", amount: num(o.down_payment) });
+      DB.opay.filter(x => x.ortho_case_id === o.id).forEach(x => pays.push({ date: x.date, label: "دفعة تقويم", amount: num(x.amount) }));
+    });
+    pays.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    body = `<div class="card"><div class="stat"><span>إجمالي المدفوع</span><b>${money(t.paid)}</b></div></div>
+      ${pays.length ? pays.map(x => `<div class="card"><div class="srow">
+        ${dateChip(x.date)}
+        <div class="grow"><b>${esc(x.label)}</b></div>
+        <div class="amt"><b class="gold">${money(x.amount)}</b></div>
+      </div></div>`).join("") : '<div class="card muted">لا توجد مدفوعات لسه</div>'}`;
+  } else {
+    body = `${appts.length ? appts.map(apptCard).join("") : '<div class="card muted">لا توجد مواعيد أو متابعات</div>'}
+      <button class="fab" onclick="apptForm('', '${p.id}')">+ حجز / متابعة للمريض ده</button>`;
+  }
   return `<button class="btn ghost small" onclick="go('patients')">‹ رجوع للمرضى</button>
-    <div class="card" style="margin-top:10px">
-      <div class="row"><b style="font-size:18px">${esc(p.name)}</b>
-      <button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
-      <div class="stat"><span>التليفون</span><b>${esc(p.phone || "—")}</b></div>
-      <div class="stat"><span>السن</span><b>${p.age != null ? p.age : "—"}</b></div>
-      <div class="stat"><span>إجمالي المدفوع</span><b>${money(paid)}</b></div>
-      <div class="stat"><span>إجمالي الباقي</span><b>${money(rem)}</b></div>
+    <div style="margin-top:10px">
+      <div class="row" style="display:flex;justify-content:space-between;align-items:center">
+        <b style="font-size:20px">${esc(p.name)}</b>
+        ${ortho.length ? '<span class="badge">تقويم</span>' : ""}
+      </div>
+      <div class="muted" style="margin-top:2px">${esc(p.phone || "من غير تليفون")}${p.age != null ? " · سنة " + p.age : ""} · ملف م-${fileNo(p.id)}</div>
     </div>
-    <button class="fab" onclick="caseFormFor('${p.id}')">+ حالة جديدة للمريض ده</button>
-    <h2 class="sec">الحالات (${cs.length})</h2>
-    ${cs.length ? cs.map(c => caseCard(c, true)).join("") : '<div class="card muted">لا توجد حالات</div>'}
-    <h2 class="sec">المواعيد (${appts.length})</h2>
-    ${appts.length ? appts.map(apptCard).join("") : '<div class="card muted">لا توجد مواعيد</div>'}
-    <button class="btn ghost" style="width:100%" onclick="apptForm('', '${p.id}')">+ حجز / متابعة للمريض ده</button>
-    ${ortho.length ? `<h2 class="sec">تقويم الأسنان</h2>` + ortho.map(orthoCard).join("") : ""}`;
+    <div class="card" style="margin-top:10px">
+      <div class="sum3">
+        <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(t.total)}</div></div>
+        <div><div class="lbl">مدفوع</div><div class="val green">${money(t.paid)}</div></div>
+        <div><div class="lbl">متبقي</div><div class="val red">${money(t.rem)}</div></div>
+      </div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="muted" style="text-align:left;margin-top:6px">اتدفع ${pct.toLocaleString("ar-EG")}% من قيمة العلاج</div>
+      <div class="actions"><button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
+    </div>
+    <div class="ptabs">
+      <button class="${patientTab === "sessions" ? "active" : ""}" onclick="setPatientTab('sessions')">الجلسات</button>
+      <button class="${patientTab === "payments" ? "active" : ""}" onclick="setPatientTab('payments')">المدفوعات</button>
+      <button class="${patientTab === "followups" ? "active" : ""}" onclick="setPatientTab('followups')">المتابعات</button>
+    </div>
+    ${body}`;
 }
 function caseFormFor(patientId) {
   caseForm("");
@@ -767,12 +929,16 @@ async function delPatient(id) {
 function orthoCard(o) {
   const p = patientById(o.patient_id);
   const oph = ophotosOf(o.id);
+  const pct = num(o.total_price) > 0 ? Math.round(orthoPaid(o) / num(o.total_price) * 100) : 0;
   return `<div class="card" style="cursor:pointer" onclick="openOrtho('${o.id}')">
     <div class="row"><b>${esc(p.name)}</b><span class="muted">بدأ ${fmtDateShort(o.start_date)}</span></div>
-    <div class="stat"><span>السعر الكلي</span><b>${money(o.total_price)}</b></div>
-    <div class="stat"><span>المدفوع (شامل المقدم ${money(o.down_payment)})</span><b>${money(orthoPaid(o))}</b></div>
-    <div class="stat"><span>الباقي</span><b>${money(orthoRemaining(o))}</b></div>
-    <div class="muted">القسط الشهري: ${money(o.monthly)}</div>
+    <div class="sum3" style="margin-top:8px">
+      <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(o.total_price)}</div></div>
+      <div><div class="lbl">مدفوع</div><div class="val green">${money(orthoPaid(o))}</div></div>
+      <div><div class="lbl">متبقي</div><div class="val red">${money(orthoRemaining(o))}</div></div>
+    </div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="muted" style="margin-top:6px">المقدم ${money(o.down_payment)} · القسط الشهري ${money(o.monthly)}</div>
     ${oph.length ? `<div class="thumbs">${oph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="event.stopPropagation();viewOrthoPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
   </div>`;
 }
@@ -792,12 +958,15 @@ function viewOrthoDetail(id) {
     <div class="card" style="margin-top:10px">
       <div class="row"><b style="font-size:18px">${esc(p.name)}</b>
       <button class="btn ghost small" onclick="orthoForm('${o.id}')">تعديل</button></div>
-      <div class="stat"><span>تاريخ البداية</span><b>${fmtDateShort(o.start_date)}</b></div>
-      <div class="stat"><span>السعر الكلي</span><b>${money(o.total_price)}</b></div>
+      <div class="sum3" style="margin-top:8px">
+        <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(o.total_price)}</div></div>
+        <div><div class="lbl">مدفوع</div><div class="val green">${money(orthoPaid(o))}</div></div>
+        <div><div class="lbl">متبقي</div><div class="val red">${money(orthoRemaining(o))}</div></div>
+      </div>
+      <div class="bar"><i style="width:${num(o.total_price) > 0 ? Math.round(orthoPaid(o) / num(o.total_price) * 100) : 0}%"></i></div>
+      <div class="stat" style="margin-top:8px"><span>تاريخ البداية</span><b>${fmtDateShort(o.start_date)}</b></div>
       <div class="stat"><span>المقدم</span><b>${money(o.down_payment)}</b></div>
       <div class="stat"><span>القسط الشهري</span><b>${money(o.monthly)}</b></div>
-      <div class="stat"><span>إجمالي المدفوع</span><b>${money(orthoPaid(o))}</b></div>
-      <div class="stat"><span>الباقي</span><b>${money(orthoRemaining(o))}</b></div>
       ${o.notes ? `<div class="muted" style="margin-top:6px">${esc(o.notes)}</div>` : ""}
     </div>
     <h2 class="sec">صور الحالة (${oph.length})</h2>
@@ -955,10 +1124,39 @@ async function delOrthoPhoto(photoId) {
 }
 
 /* ============ المصروفات ============ */
+function expNav(dir) { expMonth = new Date(expMonth.getFullYear(), expMonth.getMonth() + dir, 1); render(); }
 function viewExpenses() {
-  // من غير أي سطر إجمالي هنا - الإجماليات عند الدكتور بس
-  return `<button class="fab" onclick="expenseForm()">+ مصروف جديد</button>
-    ${DB.expenses.length ? DB.expenses.map(expenseCard).join("") : '<div class="card muted">لا توجد مصروفات مسجلة</div>'}`;
+  const y = expMonth.getFullYear(), m = expMonth.getMonth();
+  const start = isoOf(new Date(y, m, 1)), end = isoOf(new Date(y, m + 1, 0));
+  const list = DB.expenses.filter(e => e.date >= start && e.date <= end);
+  const label = expMonth.toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+  let h = `<div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <button class="btn ghost small" onclick="expNav(-1)">‹ الشهر اللي قبله</button>
+      <b style="font-size:17px">${label}</b>
+      <button class="btn ghost small" onclick="expNav(1)">الشهر اللي بعده ›</button>
+    </div>`;
+  if (isDoctor()) {
+    // الإجماليات والتوزيع للدكتور بس - المساعدة تشوف قائمة المصاريف فقط
+    const total = list.reduce((s, e) => s + num(e.amount), 0);
+    const cats = {};
+    list.forEach(e => { const c = expCategory(e.item); cats[c] = (cats[c] || 0) + num(e.amount); });
+    const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+    const top = catList[0];
+    h += `<div class="card darkcard">
+      <div class="muted">إجمالي مصاريف الشهر</div>
+      <div class="big">${money(total)}</div>
+      <div class="cols">
+        <div><div class="muted">أكبر بند</div><b>${top ? esc(top[0]) + " · " + money(top[1]) : "—"}</b></div>
+        <div><div class="muted">عدد البنود</div><b>${list.length.toLocaleString("ar-EG")} بنود</b></div>
+      </div>
+    </div>
+    <h2 class="sec">التوزيع</h2>
+    ${catList.length ? `<div class="catgrid">${catList.map(([c, v]) => `<div class="cc"><div class="n">${esc(c)}</div><div class="v">${money(v)}</div></div>`).join("")}</div>` : '<div class="card muted">لا توجد مصاريف في الشهر ده</div>'}`;
+  }
+  h += `<h2 class="sec">آخر المصاريف</h2>
+    <button class="fab" onclick="expenseForm()">+ إضافة مصروف</button>
+    ${list.length ? list.map(expenseCard).join("") : '<div class="card muted">لا توجد مصاريف مسجلة في الشهر ده</div>'}`;
+  return h;
 }
 function expenseForm(id) {
   const e = id ? DB.expenses.find(x => x.id === id) : null;
@@ -1021,19 +1219,69 @@ function viewTotals() {
       <button class="btn ghost small" onclick="totalsNav(-1)">‹ اللي قبلها</button><b>${r.label}</b>
       <button class="btn ghost small" onclick="totalsNav(1)">اللي بعدها ›</button></div>`;
   }
+  // مقارنة بالفترة اللي قبلها (على الدخل)
+  let prevStart, prevEnd, prevLabel;
+  if (totalsMode === "daily") {
+    const d = parseDate(totalsDate); d.setDate(d.getDate() - 1);
+    prevStart = prevEnd = isoOf(d); prevLabel = "اليوم اللي قبله";
+  } else if (totalsMode === "monthly") {
+    const pm = new Date(totalsMonth.getFullYear(), totalsMonth.getMonth() - 1, 1);
+    prevStart = isoOf(pm); prevEnd = isoOf(new Date(pm.getFullYear(), pm.getMonth() + 1, 0));
+    prevLabel = pm.toLocaleDateString("ar-EG", { month: "long" });
+  } else {
+    prevStart = (totalsYear - 1) + "-01-01"; prevEnd = (totalsYear - 1) + "-12-31";
+    prevLabel = "سنة " + (totalsYear - 1).toLocaleString("ar-EG", { useGrouping: false });
+  }
+  const prevIncome = incomeBetween(prevStart, prevEnd);
+  let cmpHtml = "";
+  if (prevIncome > 0) {
+    const diff = Math.round((income - prevIncome) / prevIncome * 100);
+    cmpHtml = diff >= 0
+      ? `<div style="margin-top:10px;color:#1d6b31;font-weight:800">الدخل أعلى بنسبة ${diff.toLocaleString("ar-EG")}% مقارنة بـ${esc(prevLabel)}</div>`
+      : `<div style="margin-top:10px;color:#b3261e;font-weight:800">الدخل أقل بنسبة ${Math.abs(diff).toLocaleString("ar-EG")}% مقارنة بـ${esc(prevLabel)}</div>`;
+  }
+  let extra = "";
+  if (totalsMode === "monthly") {
+    // رسم آخر 6 شهور (الدخل الشهري)
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const mm = new Date(totalsMonth.getFullYear(), totalsMonth.getMonth() - i, 1);
+      months.push({ d: mm, inc: incomeBetween(isoOf(mm), isoOf(new Date(mm.getFullYear(), mm.getMonth() + 1, 0))) });
+    }
+    const maxInc = Math.max(...months.map(x => x.inc), 1);
+    extra += `<h2 class="sec">الإيراد الشهري — آخر ٦ شهور</h2>
+    <div class="card"><div class="bars6">${months.map((x, i) => `<div class="col ${i === 5 ? "cur" : ""}"><i style="height:${Math.max(6, Math.round(x.inc / maxInc * 100))}%"></i><span>${x.d.toLocaleDateString("ar-EG", { month: "short" })}</span></div>`).join("")}</div></div>`;
+    // أعلى الإجراءات دخلاً في الشهر المختار
+    const cats = {};
+    cs.forEach(c => { const k = procCategory(c.procedure); cats[k] = (cats[k] || 0) + num(c.paid); });
+    const orthoInc = DB.opay.filter(x => inRange(x.date, r)).reduce((s, x) => s + num(x.amount), 0) +
+      DB.ortho.filter(o => inRange(o.start_date, r)).reduce((s, o) => s + num(o.down_payment), 0);
+    if (orthoInc > 0) cats["تقويم"] = (cats["تقويم"] || 0) + orthoInc;
+    const top = Object.entries(cats).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const maxTop = top.length ? top[0][1] : 1;
+    if (top.length) {
+      extra += `<h2 class="sec">أعلى الإجراءات</h2><div class="card">${top.map(([k, v]) => `<div class="trow"><div class="tr"><span>${esc(k)}</span><span>${money(v)}</span></div><div class="bar"><i style="width:${Math.round(v / maxTop * 100)}%"></i></div></div>`).join("")}</div>`;
+    }
+  }
   return `<div class="seg">
       <button class="${totalsMode === "daily" ? "active" : ""}" onclick="totalsSetMode('daily')">يومي</button>
       <button class="${totalsMode === "monthly" ? "active" : ""}" onclick="totalsSetMode('monthly')">شهري</button>
       <button class="${totalsMode === "yearly" ? "active" : ""}" onclick="totalsSetMode('yearly')">سنوي</button>
     </div>
     <div class="card">${picker}</div>
-    <div class="card" style="border-color:#C9A227">
-      <b>إجمالي الفترة — ${esc(r.label)}</b>
-      <div class="stat"><span>الدخل (مدفوعات الحالات + دفعات التقويم)</span><b>${money(income)}</b></div>
-      <div class="stat"><span>المصروفات</span><b>${money(exp)}</b></div>
+    <div class="card">
+      <div class="muted" style="font-weight:700">ملخص الفترة — ${esc(r.label)}</div>
+      <div class="sum3" style="margin-top:8px">
+        <div><div class="lbl">الإيراد</div><div class="val">${money(income)}</div></div>
+        <div><div class="lbl">المصاريف</div><div class="val red">${money(exp)}</div></div>
+        <div><div class="lbl">الصافي</div><div class="val" style="color:#9a7d14">${money(income - exp)}</div></div>
+      </div>
+      ${cmpHtml}
+    </div>
+    ${extra}
+    <div class="card">
       <div class="stat"><span>باقي الحالات العادية</span><b>${money(outCases)}</b></div>
       <div class="stat"><span>باقي حالات التقويم</span><b>${money(outOrtho)}</b></div>
-      <div class="stat"><span>الصافي</span><b>${money(income - exp)}</b></div>
       <div class="stat"><span>عدد الحالات</span><b>${cs.length}</b></div>
       <div class="stat"><span>حالات جديدة</span><b>${cs.filter(c => c.kind === "new").length}</b></div>
       <div class="stat"><span>حالات متابعة</span><b>${cs.filter(c => c.kind === "followup").length}</b></div>
