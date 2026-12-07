@@ -1461,20 +1461,24 @@ function lastVisitText(pid) {
   const cs = DB.cases.filter(c => c.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return cs.length ? "آخر زيارة " + fmtDateShort(cs[0].date) : "أول زيارة";
 }
+function hasPatientFile(pid) {
+  return DB.cases.some(c => c.patient_id === pid) || DB.ortho.some(o => o.patient_id === pid);
+}
 function viewPatients() {
+  if (patientFilter === "new") patientFilter = "all";
   const q = patientSearch.trim();
-  let list = DB.patients.filter(p => !q || String(p.name).includes(q) || String(p.phone || "").includes(q));
+  let list = DB.patients.filter(p => hasPatientFile(p.id))
+    .filter(p => !q || String(p.name).includes(q) || String(p.phone || "").includes(q));
   if (patientFilter === "due") list = list.filter(p => patientTotals(p.id).rem > 0);
-  else if (patientFilter === "new") list = list.filter(p => DB.cases.filter(c => c.patient_id === p.id).length === 0);
   else if (patientFilter === "soon") {
     const limit = isoOf(addDays(new Date(), 14));
     list = list.filter(p => DB.appointments.some(a => a.patient_id === p.id && !a.done && a.date >= todayISO() && a.date <= limit));
   }
-  let h = pageHead(DB.patients.length + " مريض في العيادة", "المرضى", avatar(shortDocName() || "د", true));
+  let h = pageHead(DB.patients.filter(p => hasPatientFile(p.id)).length + " مريض في العيادة", "المرضى", avatar(shortDocName() || "د", true));
   h += `<input placeholder="ابحث بالاسم أو الكود أو الموبايل" value="${esc(patientSearch)}"
       oninput="patientSearch=this.value;render();keepFocus(this)" style="background:#fff">`;
   h += `<div class="filters">
-    ${[["all", "الكل"], ["due", "عليه متبقي"], ["soon", "متابعة قريبة"], ["new", "جديد"]]
+    ${[["all", "الكل"], ["due", "عليه متبقي"], ["soon", "متابعة قريبة"]]
       .map(([k, l]) => `<button class="${patientFilter === k ? "on" : ""}" onclick="patientFilter='${k}';render()">${l}</button>`).join("")}
   </div>`;
   h += list.length ? list.map(p => {
