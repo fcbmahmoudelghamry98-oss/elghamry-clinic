@@ -1310,6 +1310,7 @@ function apptCard(a) {
     </div>
     <div class="actions">
       ${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa}">تذكير واتساب</a>` : ""}
+      ${a.done ? "" : `<button class="btn small" onclick="apptToCase('${a.id}')">سجّله حالة</button>`}
       ${a.done ? "" : `<button class="btn small" onclick="apptDone('${a.id}')">تمت</button>`}
       <button class="btn ghost small" onclick="apptForm('${a.id}')">تعديل</button>
       <button class="btn danger small" onclick="apptDelete('${a.id}')">إلغاء</button>
@@ -1334,10 +1335,37 @@ function caseCard(c, inPatient) {
     </div>
     ${ph.length ? `<div class="thumbs">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
     <div class="actions">
+      ${isDoctor() && patientTotals(p.id).rem > 0 ? `<button class="btn small" onclick="payForm('${p.id}')">+ دفعة</button>` : ""}
       <button class="btn ghost small" onclick="caseForm('${c.id}')">تعديل</button>
       <button class="btn danger small" onclick="delCase('${c.id}')">حذف</button>
     </div>
   </div>`;
+}
+function payForm(pid) {
+  const p = patientById(pid);
+  const t = patientTotals(pid);
+  openModal(`${modalHead("تسجيل دفعة — " + esc(p.name))}
+    <div class="card" style="background:var(--gold-wash);border-color:var(--gold-soft)"><div class="stat" style="border-top:none;padding-top:0"><span>باقي عليها</span><b style="color:var(--due)">${money(t.rem)}</b></div></div>
+    <label class="f">المبلغ اللي دفعته (ج)</label>
+    <input id="pay-amt" type="number" inputmode="decimal" placeholder="مثال: 400">
+    <label class="f">التاريخ</label>
+    <input id="pay-date" type="date" value="${selDate}">
+    <button class="fab gold" style="margin-top:16px" onclick="savePay('${pid}')">حفظ الدفعة</button>`);
+}
+async function savePay(pid) {
+  const amt = num(document.getElementById("pay-amt").value);
+  if (!amt) { alert("اكتب مبلغ الدفعة"); return; }
+  const r = await dbInsert("cases", {
+    id: uuid(), patient_id: pid,
+    date: document.getElementById("pay-date").value || selDate,
+    procedure: "دفعة", account: 0, paid: amt, kind: "followup",
+    created_at: new Date().toISOString()
+  });
+  if (!r.ok) { alert("حصلت مشكلة في الحفظ"); return; }
+  if (r.queued) DB.cases.push({ id: uuid(), patient_id: pid, date: document.getElementById("pay-date").value || selDate, procedure: "دفعة", account: 0, paid: amt, kind: "followup" });
+  closeModal();
+  showToast("تم تسجيل الدفعة ✓");
+  await refresh();
 }
 function expenseCard(e) {
   return `<div class="card">
@@ -2016,6 +2044,16 @@ function dentalChartHtml(pid) {
     </div>`;
 }
 /* ============ المواعيد ============ */
+async function apptToCase(id) {
+  const a = DB.appointments.find(x => x.id === id);
+  if (!a) return;
+  const r = await dbUpdate("appointments", id, { done: true });
+  if (!r.ok) { alert("حصلت مشكلة في تحديث المعاد"); return; }
+  if (r.queued) a.done = true;
+  caseFormFor(a.patient_id);
+  const d = document.getElementById("cf-date");
+  if (d) d.value = a.date;
+}
 async function apptDone(id) {
   const a = DB.appointments.find(x => x.id === id);
   if (!a) return;
