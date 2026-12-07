@@ -2554,10 +2554,18 @@ async function saveItem(id) {
   closeModal();
   await refresh();
 }
-async function delItem(id) {
-  if (!confirm("حذف الصنف ده وكل حركته؟")) return;
+function delItem(id) {
+  openModal(`${modalHead("حذف الصنف")}
+    <p style="margin:10px 0 14px">حذف الصنف ده وكل حركته؟</p>
+    <div style="display:flex;gap:8px">
+      <button class="btn danger" style="flex:1" onclick="doDelItem('${id}')">حذف نهائي</button>
+      <button class="btn ghost" style="flex:1" onclick="closeModal()">إلغاء</button>
+    </div>`);
+}
+async function doDelItem(id) {
   const r = await dbUpdate("inventory_items", id, { active: false });
   if (!r.ok) { alert("حصلت مشكلة في الحذف"); return; }
+  closeModal();
   openItemId = null;
   await refresh();
 }
