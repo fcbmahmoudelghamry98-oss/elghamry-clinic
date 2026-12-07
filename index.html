@@ -802,7 +802,7 @@ function viewPatients() {
 function keepFocus(el) {
   const v = el.value; el.focus(); el.setSelectionRange(v.length, v.length);
 }
-function openPatient(id) { openPatientId = id; patientTab = "sessions"; render(); }
+function openPatient(id) { openPatientId = id; openOrthoId = null; patientTab = "sessions"; render(); }
 function setPatientTab(t) { patientTab = t; render(); }
 function viewPatientDetail(id) {
   const p = patientById(id);
@@ -951,7 +951,7 @@ function viewOrtho() {
   return `<button class="fab" onclick="orthoForm()">+ حالة تقويم جديدة</button>
     ${DB.ortho.length ? DB.ortho.map(orthoCard).join("") : '<div class="card muted">لا توجد حالات تقويم مسجلة لسه</div>'}`;
 }
-function openOrtho(id) { openOrthoId = id; render(); }
+function openOrtho(id) { openOrthoId = id; openPatientId = null; render(); }
 function viewOrthoDetail(id) {
   const o = DB.ortho.find(x => x.id === id);
   if (!o) return '<div class="card muted">الحالة غير موجودة</div>';

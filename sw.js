@@ -1,6 +1,6 @@
 // Service Worker بسيط: بيخزن ملفات التطبيق الأساسية بس (App Shell)
 // البيانات نفسها دايماً بتتاخد طازة من Supabase
-const CACHE_NAME = "elghamry-clinic-v6";
+const CACHE_NAME = "elghamry-clinic-v7";
 const APP_SHELL = [
   "./",
   "./index.html",
