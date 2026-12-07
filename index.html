@@ -1523,7 +1523,7 @@ function viewPatientDetail(id) {
   let body = "";
   if (patientTab === "sessions") {
     const visits = DB.ovisits.filter(v => ortho.some(o => o.id === v.ortho_case_id));
-    const upcoming = appts.filter(a => !a.done && a.date && a.date >= todayStr())
+    const upcoming = appts.filter(a => !a.done && a.date && a.date >= todayISO())
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
     let rows = "";
     if (upcoming.length) {
