@@ -617,6 +617,10 @@ function patientTotals(pid) {
   const oPaid = os.reduce((s, o) => s + orthoPaid(o), 0);
   return { total, paid, rem: total - paid, oTotal, oPaid, oRem: oTotal - oPaid, hasOrtho: os.length > 0 };
 }
+function missedAppts(pid) {
+  return DB.appointments.filter(a => a.patient_id === pid && !a.done && (!a.date || a.date < todayISO()))
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+}
 function fileNo(pid) {
   const sorted = [...DB.patients].sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
   const i = sorted.findIndex(p => p.id === pid);
@@ -1562,6 +1566,7 @@ function viewPatientDetail(id) {
   return `${pageHead("ملف المريض · م-" + fileNo(p.id), p.name,
       `<button class="backbtn" onclick="go('patients')">›</button>`)}
     <div class="muted" style="margin-top:-6px;padding:0 2px 10px">${esc(p.phone || "من غير تليفون")}${p.age != null ? " · سنة " + p.age : ""}${HAS_PATEXT && p.address ? " · " + esc(p.address) : ""}</div>
+    ${missedAppts(p.id).length ? `<div class="card" style="background:#FBEEEE;border-color:#EFC9C9;color:var(--due);font-weight:800">⚠ المريض ده ليه ${missedAppts(p.id).length} معاد فات ومجاش${missedAppts(p.id)[0].date ? " — آخرهم " + fmtDateShort(missedAppts(p.id)[0].date) : ""}</div>` : ""}
     <div class="card">
       ${isDoctor() ? `<div class="sum3">
         <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(t.total)}</div></div>
@@ -2237,6 +2242,7 @@ function cfPatientInfo() {
     <div class="stat"><span>السن</span><b>${p.age != null ? p.age : "—"}</b></div>
     <div class="stat"><span>باقي عليها</span><b style="color:var(--due)">${money(t.rem)}</b></div>
     <div class="stat"><span>آخر تدخل</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDateShort(last.date) : "أول مرة"}</b></div>
+    ${missedAppts(pid).length ? `<div class="stat"><span style="color:var(--due)">⚠ مواعيد فاتت ومجاش</span><b style="color:var(--due)">${missedAppts(pid).length} مرة${missedAppts(pid)[0].date ? " · آخرها " + fmtDateShort(missedAppts(pid)[0].date) : ""}</b></div>` : ""}
     <button class="btn ghost small" style="width:100%;margin-top:8px" onclick="closeModal();openPatient('${pid}')">عرض ملف المريض</button>
   </div>`;
 }
