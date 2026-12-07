@@ -283,6 +283,7 @@
   .inv-item .nm b { font-size: 15.5px; }
   .inv-item .nm .sub { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: 1px; }
   .inv-item .nm .sub .warn { color: var(--due); font-weight: 800; }
+  .inv-item .nm .sub .catlbl { color: var(--gold-deep); font-weight: 800; }
   .inv-item .qt { text-align: center; flex: 0 0 auto; min-width: 40px; }
   .inv-item .qt b { font-size: 19px; display: block; line-height: 1.1; }
   .inv-item .qt span { font-size: 10px; color: var(--muted); font-weight: 800; }
@@ -304,6 +305,16 @@
   .invcat .cm { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: 3px; }
   .invcat .cm .warn { color: var(--due); font-weight: 800; }
   .invcat .cv { font-size: 12.5px; font-weight: 800; color: var(--gold-deep); margin-top: 7px; }
+  /* ===== المخزن: شريط الأقسام الأفقي ===== */
+  .chipbar { position: sticky; top: 49px; z-index: 35; margin: 4px -12px 2px; padding: 9px 12px 8px; background: rgba(246,242,233,.97); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(194,160,95,.22); box-shadow: 0 8px 14px -12px rgba(74,58,24,.45); }
+  .chiprow { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .chiprow::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink); font-size: 13.5px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(74,58,24,.05); }
+  .chip .n { font-size: 11px; font-weight: 800; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 1px 6px; min-width: 20px; text-align: center; }
+  .chip.on { background: var(--charcoal); border-color: var(--charcoal); color: #FBF7EE; box-shadow: 0 6px 16px rgba(36,31,24,.18); }
+  .chip.on .n { background: rgba(220,197,154,.22); color: var(--gold-soft); }
+  .chip.low .n { color: var(--due); }
+  .chip.on.low .n { color: #F3B7AC; }
   .shline { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
   .shline:last-of-type { border-bottom: none; }
   .shline .shn { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
@@ -476,6 +487,7 @@ let openItemId = null;
 let invCatId = null;
 let invShort = false;
 let invStock = false;
+let invChip = null; // القسم المختار في شريط المخزن (null = الكل)
 let totalsMode = "daily";
 let totalsDate = todayISO();
 let totalsMonth = firstOfMonth(new Date());
@@ -1695,13 +1707,20 @@ function byLowThenName(a, b) {
   if (la !== lb) return la - lb;
   return String(a.name || "").localeCompare(String(b.name || ""), "ar");
 }
-function itemRow(i) {
-  const lowIt = num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty);
+function isLowItem(i) { return num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty); }
+function catNameOf(cid) { const c = (DB.categories || []).find(x => x.id === cid); return c ? c.name : "من غير قسم"; }
+function itemRow(i, showCat) {
+  const lowIt = isLowItem(i);
+  const sub = [];
+  if (lowIt) sub.push('<span class="warn">ناقص</span>');
+  if (showCat) sub.push('<span class="catlbl">' + esc(catNameOf(i.category_id)) + '</span>');
+  if (i.supplier) sub.push(esc(i.supplier));
+  if (num(i.unit_cost)) sub.push(money(i.unit_cost));
   return `<div class="card inv-item ${lowIt ? "low" : ""}">
     <div class="unit">${esc(i.unit || "علبة")}</div>
     <div class="nm" onclick="openItem('${i.id}')">
       <b>${esc(i.name)}</b>
-      <div class="sub">${lowIt ? '<span class="warn">ناقص</span> · ' : ""}${esc(i.supplier || "من غير مورد")}${num(i.unit_cost) ? " · " + money(i.unit_cost) : ""}</div>
+      <div class="sub">${sub.join(" · ")}</div>
     </div>
     <div class="qt" onclick="openItem('${i.id}')"><b>${fmtQty(i.qty)}</b><span>الحد ${fmtQty(i.min_qty)}</span></div>
     <div class="qbtns">
@@ -1719,15 +1738,36 @@ function catCard(c) {
     <div class="cv">${money(catValue(c.id))}</div>
   </div>`;
 }
+function invChipList() {
+  const items = DB.items.filter(i => i.active !== false);
+  const arr = [{ id: null, name: "الكل", n: items.length, low: items.filter(isLowItem).length }];
+  invCats().forEach(c => { const its = itemsOfCat(c.id); arr.push({ id: c.id, name: c.name, n: its.length, low: its.filter(isLowItem).length }); });
+  const noCat = itemsOfCat(null);
+  if (noCat.length) arr.push({ id: "nocat", name: "من غير قسم", n: noCat.length, low: noCat.filter(isLowItem).length });
+  return [arr[0]].concat(arr.slice(1).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ar")));
+}
+function setChip(id) {
+  invChip = id; render();
+  const bar = document.querySelector(".chipbar");
+  if (!bar) return;
+  window.scrollTo(0, Math.max(0, bar.getBoundingClientRect().top + window.scrollY - 52));
+  const on = bar.querySelector(".chip.on");
+  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+}
 function viewInventory() {
   const items = DB.items.filter(i => i.active !== false);
   const low = lowStockItems();
   const monthStart = isoOf(firstOfMonth(new Date()));
   const matMonth = materialsCostBetween(monthStart, todayISO());
   const cats = invCats();
-  const noCat = itemsOfCat(null);
   const notCounted = items.length && items.every(i => num(i.qty) === 0);
-  let h = pageHead(items.length + " صنف · " + cats.length + " قسم", "المخزن", avatar(shortDocName() || "د", true));
+  const chips = invChipList();
+  if (invChip !== null && !chips.some(c => c.id === invChip)) invChip = null;
+  const sel = chips.find(c => c.id === invChip) || chips[0];
+  const list = (invChip === null
+    ? items.slice().sort((a, b) => String(catNameOf(a.category_id)).localeCompare(String(catNameOf(b.category_id)), "ar") || byLowThenName(a, b))
+    : itemsOfCat(invChip === "nocat" ? null : invChip).slice().sort(byLowThenName));
+  let h = pageHead("قيمة المخزون " + money(stockValue()), "المخزن", avatar(shortDocName() || "د", true));
   if (MISSING.inventory_items) {
     h += `<div class="ok-note">جداول المخزن لسه مااتعملتش في قاعدة البيانات. شغّل ملف <b>inventory-migration.sql</b> في Supabase مرة واحدة، وبعدها الصفحة دي هتشتغل.</div>`;
   }
@@ -1745,25 +1785,20 @@ function viewInventory() {
     <span class="t">${low.length ? low.length + " صنف نواقص — اعمل طلب مواد" : "مفيش نواقص — طلب مواد"}</span>
     <span class="gold" style="font-size:13px">›</span>
   </div>`;
-  if (items.length && !items.some(i => num(i.min_qty) > 0)) {
-    h += `<div class="card" style="font-size:12.5px;color:var(--ink-soft)">لسه محددتش الحد الأدنى لأي صنف. افتح الصنف وحط الحد الأدنى، وأول ما الكمية توصله هيظهر هنا وفي نواقص.</div>`;
-  }
   if (notCounted) {
     h += `<div class="card" onclick="openStocktake()" style="border-color:var(--gold-soft);background:var(--gold-wash)">
       <div class="row"><b>ابدأ جرد المخزن</b><span class="gold">›</span></div>
       <div class="muted" style="margin-top:4px">الأصناف متسجلة بأسمائها بس. اكتب الكميات اللي عندك فعلاً مرة واحدة.</div>
     </div>`;
   }
-  h += `<h2 class="sec"><span>الأقسام · ${cats.length}</span><span class="acts">
-      <button class="linkbtn" onclick="catForm()">+ قسم</button>
-      ${items.length ? '<button class="linkbtn" onclick="openStocktake()">جرد</button>' : ""}
+  h += `<div class="chipbar"><div class="chiprow">${chips.map(c =>
+    `<button class="chip${c.id === invChip ? " on" : ""}${c.low ? " low" : ""}" onclick="setChip(${c.id === null ? "null" : "'" + c.id + "'"})">${esc(c.name)}<span class="n">${c.n}</span></button>`).join("")}</div></div>`;
+  h += `<h2 class="sec"><span>${esc(sel.name)} · ${list.length} صنف</span><span class="acts">
+      ${invChip && invChip !== "nocat" ? `<button class="linkbtn" onclick="catForm('${invChip}')">✎ القسم</button>` : ""}
+      ${invChip === null ? '<button class="linkbtn" onclick="catForm()">+ قسم</button>' : ""}
+      <button class="linkbtn" onclick="openStocktake()">جرد</button>
     </span></h2>`;
-  h += cats.length
-    ? `<div class="catlist">${cats.map(catCard).join("")}</div>`
-    : '<div class="card muted">مفيش أقسام لسه. ابدأ بـ «+ قسم».</div>';
-  if (noCat.length) {
-    h += `<h2 class="sec"><span>من غير قسم · ${noCat.length}</span></h2>` + noCat.slice().sort(byLowThenName).map(itemRow).join("");
-  }
+  h += list.length ? list.map(i => itemRow(i, invChip === null)).join("") : '<div class="card muted">مفيش أصناف في القسم ده.</div>';
   h += `<button class="fab gold" onclick="itemForm()">+ صنف جديد</button>`;
   return h;
 }
