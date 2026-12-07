@@ -380,7 +380,8 @@
   .stickybar b { font-size: 16px; }
   .iconbtn { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--line); font-size: 17px; text-decoration: none; flex: none; }
   .iconbtn.wa { background: #E7F6EC; border-color: #BFE6CC; }
-  .alertstrip { background: #FBEEEE; border: 1px solid #EFC9C9; color: var(--due); font-weight: 800; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; }
+  .alertstrip { background: #FBEEEE; border: 1px solid #EFC9C9; color: var(--due); font-weight: 800; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+  .alertedit { margin-inline-start: auto; flex: none; background: rgba(255,255,255,.8); border: 1px solid var(--line); border-radius: 16px; padding: 4px 13px; font-weight: 800; font-size: 12px; color: var(--ink); font-family: inherit; cursor: pointer; }
   .alertstrip.ok { background: #EAF4EC; border-color: #CBE3D0; color: #2E6B3E; }
   .seclabel { font-size: 12.5px; font-weight: 800; color: var(--muted); margin: 12px 2px 8px; }
   .iconbtn svg { width: 23px; height: 23px; display: block; }
@@ -1582,7 +1583,7 @@ function viewPatientDetail(id) {
       </div>
       ${p.phone ? `<a class="iconbtn" href="tel:+${waNumber(p.phone)}" aria-label="اتصال">📞</a><a class="iconbtn wa" href="https://wa.me/${waNumber(p.phone)}" target="_blank" aria-label="واتساب">${WA_SVG}</a>` : ""}
     </div>
-    ${HAS_PATEXT ? (p.medications ? `<div class="alertstrip">⚠ أدوية وحالات مهمة: ${esc(p.medications)}</div>` : `<div class="alertstrip ok">✓ المريض لا يأخذ أدوية</div>`) : ""}
+    ${HAS_PATEXT ? (p.medications ? `<div class="alertstrip"><span>⚠ أدوية وحالات مهمة: ${esc(p.medications)}</span><button class="alertedit" onclick="patientForm('${p.id}')">تعديل</button></div>` : `<div class="alertstrip ok"><span>✓ المريض لا يأخذ أدوية</span><button class="alertedit" onclick="patientForm('${p.id}')">تعديل</button></div>`) : ""}
     <div class="ptabs">
       <button class="${patientTab === "teeth" ? "active" : ""}" onclick="setPatientTab('teeth')">الأسنان</button>
       <button class="${patientTab === "sessions" ? "active" : ""}" onclick="setPatientTab('sessions')">الجلسات والمتابعات</button>
@@ -2098,6 +2099,9 @@ const TOOTH_PATHS = {
   molar: "M6 7 Q10 3 14.5 6.5 Q20 3 25.5 6.5 Q30 3 34 7 Q37 10 36.4 17 Q36 23 32.5 28.5 Q30 32.5 29.6 39 L29 50.5 Q28.7 53.5 26.4 53 Q24.3 52.6 23.8 48 L22.5 38.5 Q21.8 35 20 35 Q18.2 35 17.5 38.5 L16.2 48 Q15.7 52.6 13.6 53 Q11.3 53.5 11 50.5 L10.4 39 Q10 32.5 7.5 28.5 Q4 23 3.6 17 Q3 10 6 7 Z",
   implant: "M15 3 H25 Q27 3 26.6 7 L26 10 L28 12.5 L25.8 14.5 L28 17 L25.8 19 L28 21.5 L25.8 23.5 L26.2 30 Q25.8 42 21.5 51 Q20.6 53 20 53 Q19.4 53 18.5 51 Q14.2 42 13.8 30 L14.2 23.5 L12 21.5 L14.2 19 L12 17 L14.2 14.5 L12 12.5 L14 10 L13.4 7 Q13 3 15 3 Z"
 };
+function toothConds(rec) {
+  return rec && rec.condition ? String(rec.condition).split(",").map(x => x.trim()).filter(Boolean) : [];
+}
 function toothType(t) {
   const pos = t % 10;
   if (pos <= 2) return "incisor";
@@ -2105,33 +2109,34 @@ function toothType(t) {
   if (pos <= 5) return "premolar";
   return "molar";
 }
-function toothSvg(t, condKey, upper) {
+function toothSvg(t, conds, upper) {
   const type = toothType(t);
   const flip = upper ? ' transform="translate(0 54) scale(1 -1)"' : "";
+  const has = k => conds.includes(k);
   let inner = "";
-  if (condKey === "implant") {
+  if (has("implant")) {
     inner = `<path d="${TOOTH_PATHS.implant}" fill="#A9C6D8" stroke="#7E9DB2" stroke-width="1.4"/>`;
+  } else if (has("missing")) {
+    inner = `<path d="${TOOTH_PATHS[type]}" fill="#ECE8DE" stroke="#C9C2AE" stroke-width="1.4"/>` +
+      `<path d="M8 7 L32 47 M32 7 L8 47" stroke="#C0392B" stroke-width="3" stroke-linecap="round"/>`;
   } else {
     let fill = "#FCFAF5";
-    if (condKey === "filled") fill = "#8FB4E2";
-    else if (condKey === "crown") fill = "#E79B9B";
-    else if (condKey === "caries") fill = "#D8B28C";
-    else if (condKey === "missing") fill = "#ECE8DE";
+    if (has("crown")) fill = "#E79B9B";
+    else if (has("filled")) fill = "#8FB4E2";
+    else if (has("caries")) fill = "#D8B28C";
     inner = `<path d="${TOOTH_PATHS[type]}" fill="${fill}" stroke="#C9C2AE" stroke-width="1.4"/>`;
-    if (condKey === "caries") inner += `<ellipse cx="20" cy="11" rx="6" ry="3.6" fill="#7A4A21"/>`;
-    if (condKey === "root") inner += type === "molar"
+    if (has("caries") && (has("crown") || has("filled"))) inner += `<ellipse cx="20" cy="11" rx="6" ry="3.6" fill="#7A4A21"/>`;
+    if (has("root")) inner += type === "molar"
       ? `<path d="M14.5 9 V40 M25.5 9 V40" stroke="#6D4C8C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
       : `<path d="M20 9 V42" stroke="#6D4C8C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-    if (condKey === "fracture") inner += `<path d="M14 3 L19 11 L15.5 17 L21 25" stroke="#8A5A16" stroke-width="1.8" fill="none"/>`;
-    if (condKey === "missing") inner += `<path d="M8 7 L32 47 M32 7 L8 47" stroke="#C0392B" stroke-width="3" stroke-linecap="round"/>`;
+    if (has("fracture")) inner += `<path d="M14 3 L19 11 L15.5 17 L21 25" stroke="#8A5A16" stroke-width="1.8" fill="none"/>`;
   }
   return `<svg viewBox="0 0 40 54" aria-hidden="true"><g${flip}>${inner}</g></svg>`;
 }
 function jawRow(pid, teeth, upper) {
   return teeth.map(t => {
     const rec = DB.teeth.find(x => x.patient_id === pid && Number(x.tooth) === t);
-    const condKey = (rec && rec.condition) || "";
-    const svg = toothSvg(t, condKey, upper);
+    const svg = toothSvg(t, toothConds(rec), upper);
     const num = `<span class="tnum">${t}</span>`;
     return `<button class="toothcell" onclick="toothForm('${pid}',${t})">${upper ? svg + num : num + svg}</button>`;
   }).join("");
@@ -2143,7 +2148,7 @@ function dentalChartHtml(pid) {
   const lowerL = [31, 32, 33, 34, 35, 36, 37, 38];
   const marked = DB.teeth.filter(t => t.patient_id === pid && t.condition);
   const byKey = {};
-  marked.forEach(t => { byKey[t.condition] = (byKey[t.condition] || 0) + 1; });
+  marked.forEach(t => { toothConds(t).forEach(k => { byKey[k] = (byKey[k] || 0) + 1; }); });
   return `<div class="muted" style="margin-bottom:8px">اضغط على أي سِنة عشان تختار حالتها</div>
     ${MISSING.tooth_records ? '<div class="ok-note">جدول خريطة الأسنان لسه مااتعملش في قاعدة البيانات — شغّل <b>inventory-migration.sql</b> في Supabase.</div>' : ""}
     <div class="arch"><div class="arch-lbl">الفك العلوي</div>
@@ -2857,24 +2862,39 @@ async function delMove(id) {
 /* ============ خريطة الأسنان (فورم) ============ */
 function toothForm(pid, tooth) {
   const rec = DB.teeth.find(x => x.patient_id === pid && Number(x.tooth) === tooth);
-  const cur = (rec && rec.condition) || "";
+  const cur = toothConds(rec);
   openModal(`${modalHead("الضرس " + tooth)}
-    <div class="muted" style="margin-bottom:8px">اختار حالة الضرس، وبعدها احفظ.</div>
+    <div class="muted" style="margin-bottom:8px">اختار حالة أو أكتر من حالة للضرس، وبعدها احفظ.</div>
     <div class="toothsheet-grid" id="tf-grid">
-      ${TOOTH_CONDITIONS.map(c => `<button type="button" data-c="${c.key}" class="${c.key === cur ? "sel" : ""}" onclick="pickTooth(this)">${c.label}</button>`).join("")}
+      ${TOOTH_CONDITIONS.map(c => `<button type="button" data-c="${c.key}" class="${c.key === "" ? (cur.length ? "" : "sel") : (cur.includes(c.key) ? "sel" : "")}" onclick="pickTooth(this)">${c.label}</button>`).join("")}
     </div>
     <label class="f">ملاحظة (اختياري)</label>
     <input id="tf-note" value="${rec ? esc(rec.note || "") : ""}">
     <button class="fab gold" style="margin-top:16px" onclick="saveTooth('${pid}',${tooth})">حفظ</button>`);
-  toothForm.picked = cur;
+  toothForm.picked = cur.slice();
 }
 function pickTooth(btn) {
-  document.querySelectorAll("#tf-grid button").forEach(b => b.classList.remove("sel"));
-  btn.classList.add("sel");
-  toothForm.picked = btn.dataset.c;
+  const k = btn.dataset.c;
+  const btns = Array.from(document.querySelectorAll("#tf-grid button"));
+  const byKey = key => btns.find(b => b.dataset.c === key);
+  if (k === "") {
+    btns.forEach(b => b.classList.remove("sel"));
+    btn.classList.add("sel");
+  } else {
+    byKey("").classList.remove("sel");
+    if (k === "implant" || k === "missing") {
+      btns.forEach(b => { if (b !== btn) b.classList.remove("sel"); });
+      btn.classList.toggle("sel");
+    } else {
+      ["implant", "missing"].forEach(x => byKey(x).classList.remove("sel"));
+      btn.classList.toggle("sel");
+    }
+    if (!btns.some(b => b.classList.contains("sel"))) byKey("").classList.add("sel");
+  }
+  toothForm.picked = btns.filter(b => b.classList.contains("sel")).map(b => b.dataset.c).filter(x => x);
 }
 async function saveTooth(pid, tooth) {
-  const cond = toothForm.picked || "";
+  const cond = (toothForm.picked || []).join(",");
   const note = document.getElementById("tf-note").value.trim();
   const rec = DB.teeth.find(x => x.patient_id === pid && Number(x.tooth) === tooth);
   const r = rec
