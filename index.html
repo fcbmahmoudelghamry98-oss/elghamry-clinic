@@ -792,11 +792,11 @@ function viewPatients() {
     <div style="height:10px"></div>
     ${list.length ? list.map(p => {
       const cs = DB.cases.filter(c => c.patient_id === p.id);
-      const paid = cs.reduce((s, c) => s + num(c.paid), 0);
-      const rem = cs.reduce((s, c) => s + caseRemaining(c), 0);
+      const os = DB.ortho.filter(o => o.patient_id === p.id);
+      const t = patientTotals(p.id);
       return `<div class="card" style="cursor:pointer" onclick="openPatient('${p.id}')">
-        <div class="row"><b>${esc(p.name)}</b><span><span class="muted">${esc(p.phone || "")}</span>${DB.ortho.some(o => o.patient_id === p.id) ? ' <span class="badge">تقويم</span>' : ""}</span></div>
-        <div class="muted">${cs.length} حالة · دفع ${money(paid)} · باقي ${money(rem)}</div>
+        <div class="row"><b>${esc(p.name)}</b><span><span class="muted">${esc(p.phone || "")}</span>${os.length ? ' <span class="badge">تقويم</span>' : ""}</span></div>
+        <div class="muted">${cs.length + os.length} حالة · دفع ${money(t.paid)} · باقي ${money(t.rem)}</div>
       </div>`;
     }).join("") : '<div class="card muted">لا يوجد مرضى</div>'}`;
 }
