@@ -1531,6 +1531,7 @@ function viewPatientDetail(id) {
         upcoming.map(a => `<div style="margin-bottom:8px">${apptCard(a)}</div>`).join("");
     }
     rows += `<button class="btn ghost" style="width:100%;margin-bottom:4px" onclick="apptForm('', '${p.id}')">+ حجز / متابعة جديدة</button>`;
+    if (ortho.length || cs.length || visits.length) rows += `<div class="seclabel">الجلسات اللي فاتت</div>`;
     ortho.forEach(o => {
       rows += `<div class="card" style="border-color:var(--gold-soft)"><div class="srow">
         ${dateChip(o.start_date)}
@@ -1543,7 +1544,6 @@ function viewPatientDetail(id) {
       <button class="btn ghost small" onclick="orthoVisitForm('${o.id}')">+ زيارة شد</button></div>
       </div>`;
     });
-    if (ortho.length || cs.length || visits.length) rows += `<div class="seclabel">الجلسات اللي فاتت</div>`;
     rows += cs.sort((a, b) => String(b.date).localeCompare(String(a.date))).map(c => caseCard(c, true)).join("");
     rows += visits.map(v => `<div class="card"><div class="srow">
         ${dateChip(v.date)}
@@ -1551,7 +1551,7 @@ function viewPatientDetail(id) {
       </div>
       <div class="actions"><button class="btn danger small" onclick="delOrthoVisit('${v.id}')">حذف الزيارة</button></div>
     </div>`).join("");
-    body = `${(rows || "") + ((ortho.length || cs.length || visits.length) ? "" : '<div class="card muted">لا توجد جلسات لسه</div>')}
+    body = `${(rows || "") + ((ortho.length || cs.length || visits.length || upcoming.length) ? "" : '<div class="card muted">لا توجد جلسات لسه</div>')}
       <button class="fab gold" onclick="caseFormFor('${p.id}')">+ جلسة جديدة</button>
       <button class="fab alt" onclick="orthoFormFor('${p.id}')">+ حالة تقويم جديدة</button>`;
   } else if (patientTab === "payments") {
