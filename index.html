@@ -1392,20 +1392,20 @@ function caseCard(c, inPatient) {
   const ph = photosOf(c.id);
   const rem = caseRemaining(c);
   const mat = caseMaterialCost(c.id);
-  return `<div class="card">
+  return `<div class="card" style="cursor:pointer" onclick="caseForm('${c.id}')">
     <div class="datebar">📅 ${fmtDate(c.date)}</div>
     <div class="srow">
       <div class="grow">
         ${inPatient
           ? `<b style="font-size:15.5px">${esc(c.procedure || "جلسة")}</b>`
-          : `<b style="font-size:16px;cursor:pointer" onclick="openPatient('${p.id}')">${esc(p.name)}</b>
+          : `<b style="font-size:16px">${esc(p.name)}</b>
              <div style="font-size:14px">${esc(c.procedure || "")}</div>`}
         <div class="muted">${c.kind === "new" ? "حالة جديدة" : "متابعة"} · دفع ${money(c.paid)}${mat ? " · مواد " + money(mat) : ""}</div>
       </div>
       <div class="amt"><b>${money(c.account)}</b>${caseChip(c)}</div>
     </div>
-    ${ph.length ? `<div class="thumbs">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
-    <div class="actions">
+    ${ph.length ? `<div class="thumbs" onclick="event.stopPropagation()">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
+    <div class="actions" onclick="event.stopPropagation()">
       ${isDoctor() && patientTotals(p.id).rem > 0 ? `<button class="btn small" onclick="payForm('${p.id}')">+ دفعة</button>` : ""}
       <button class="btn ghost small" onclick="caseForm('${c.id}')">تعديل</button>
       <button class="btn danger small" onclick="delCase('${c.id}')">حذف</button>
