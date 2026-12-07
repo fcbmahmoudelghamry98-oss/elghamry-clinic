@@ -2100,7 +2100,7 @@ async function saveAppt(id) {
 }
 
 /* ============ الحالات / الجلسات ============ */
-const PROC_CHIPS = ["حشو", "علاج عصب", "تنظيف جير", "تركيب", "خلع", "تقويم"];
+const PROC_CHIPS = ["حشو", "حشو عصب", "حشو عصب أطفال", "طربوش معدن للأطفال", "طربوش زيركون", "طربوش برسيلين", "دعامة"];
 function caseForm(id) {
   const c = id ? DB.cases.find(x => x.id === id) : null;
   const ph = c ? photosOf(c.id) : [];
