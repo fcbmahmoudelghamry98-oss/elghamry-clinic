@@ -1785,7 +1785,7 @@ function invSearch(v) { invQuery = v; const el = document.getElementById("inv-li
 function viewInventory() {
   const items = DB.items.filter(i => i.active !== false);
   const low = lowStockItems();
-  const cats = invCats();
+  const cats = invCats().filter(c => itemsOfCat(c.id).length);
   const noCat = itemsOfCat(null);
   const notCounted = items.length && items.every(i => num(i.qty) === 0);
   let h = pageHead("مواد ومستهلكات العيادة", "المخزن", avatar(shortDocName() || "د", true));
@@ -1815,6 +1815,7 @@ function viewInventory() {
   }
   h += `<div class="row" style="margin:12px 2px 0"><span class="muted" style="font-size:12px;font-weight:800">الأقسام: ${cats.length}</span><span class="acts">
       <button class="linkbtn" onclick="catForm()">+ قسم</button>
+      <button class="linkbtn" onclick="catPicker()">تعديل قسم</button>
       ${items.length ? '<button class="linkbtn" onclick="openStocktake()">جرد</button>' : ""}
     </span></div>`;
   h += `<input id="inv-q" placeholder="دوّر على صنف…" value="${esc(invQuery)}" oninput="invSearch(this.value)">`;
@@ -2492,13 +2493,27 @@ async function saveCat(id) {
   closeModal();
   await refresh();
 }
-async function delCat(id) {
-  if (!confirm("حذف القسم؟ الأصناف اللي جواه هتفضل موجودة من غير قسم.")) return;
+function delCat(id) {
+  const n = itemsOfCat(id).length;
+  openModal(`${modalHead("حذف القسم")}
+    <p style="margin:10px 0 14px">حذف القسم نهائياً؟${n ? " الأصناف اللي جواه (" + n + ") هتفضل موجودة من غير قسم." : ""}</p>
+    <div style="display:flex;gap:8px">
+      <button class="btn danger" style="flex:1" onclick="doDelCat('${id}')">حذف نهائي</button>
+      <button class="btn ghost" style="flex:1" onclick="closeModal()">إلغاء</button>
+    </div>`);
+}
+async function doDelCat(id) {
   const r = await dbDelete("inventory_categories", id);
   if (!r.ok) { alert("حصلت مشكلة في حذف القسم"); return; }
   closeModal();
   invCatId = null;
+  if (invChip === id) invChip = "all";
   await refresh();
+}
+function catPicker() {
+  const cats = invCats();
+  openModal(`${modalHead("تعديل الأقسام")}
+    ${cats.length ? cats.map(c => `<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>${esc(c.name)} <span class="muted">(${itemsOfCat(c.id).length} صنف)</span></span><button class="btn ghost small" onclick="catForm('${c.id}')">تعديل</button></div>`).join("") : '<p class="muted">مفيش أقسام.</p>'}`);
 }
 function itemForm(id, catId) {
   const it = id ? DB.items.find(x => x.id === id) : null;
