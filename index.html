@@ -2397,8 +2397,13 @@ async function savePatient(id) {
   closeModal();
   await refresh();
 }
-async function delPatient(id) {
-  if (!confirm("حذف المريض وكل حالاته ومواعيده؟ الخطوة دي مش هتتراجع")) return;
+function delPatient(id) {
+  openModal(`${modalHead("حذف المريض")}
+    <p class="muted" style="margin-bottom:14px">حذف المريض وكل حالاته ومواعيده؟ الخطوة دي مش هتتراجع.</p>
+    <button class="fab" style="background:var(--due);color:#fff" onclick="delPatientNow('${id}')">حذف نهائي</button>
+    <button class="fab alt" onclick="closeModal()">إلغاء</button>`);
+}
+async function delPatientNow(id) {
   const r = await dbDelete("patients", id);
   if (!r.ok) { alert("حصلت مشكلة في الحذف"); return; }
   if (r.queued) DB.patients = DB.patients.filter(x => x.id !== id);
