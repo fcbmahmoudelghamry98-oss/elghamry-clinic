@@ -1131,6 +1131,19 @@ function quickPatientFields(prefix) {
       <div><label class="f">السن</label><input id="${prefix}-qage" type="number" inputmode="numeric" placeholder="السن"></div>
     </div></div>`;
 }
+function fillPatientQuick(prefix) {
+  const sel = document.getElementById(prefix + "-patient");
+  const pid = sel ? sel.value : "";
+  const qp = document.getElementById(prefix + "-qphone"), qa = document.getElementById(prefix + "-qage"), qn = document.getElementById(prefix + "-qname");
+  const nb = document.getElementById(prefix + "-newbox"), sw = document.getElementById(prefix + "-newsw");
+  if (!pid) { if (qp) qp.value = ""; if (qa) qa.value = ""; if (qn) qn.value = ""; return; }
+  const p = patientById(pid);
+  if (!p) return;
+  if (qp) qp.value = p.phone || "";
+  if (qa) qa.value = p.age != null ? p.age : "";
+  if (qn) qn.value = p.name || "";
+  if (nb && nb.classList.contains("hidden")) { nb.classList.remove("hidden"); if (sw) sw.classList.add("on"); }
+}
 async function resolvePatient(prefix) {
   const sel = document.getElementById(prefix + "-patient");
   if (sel && sel.value) {
@@ -2070,7 +2083,7 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
   const a = id ? DB.appointments.find(x => x.id === id) : null;
   openModal(`${modalHead(a ? "تعديل معاد" : "حجز / متابعة جديدة")}
     <label class="f">المريض</label>
-    <select id="af-patient">${patientOptions(a ? a.patient_id : (presetPatient || ""), true)}</select>
+    <select id="af-patient" onchange="fillPatientQuick('af')">${patientOptions(a ? a.patient_id : (presetPatient || ""), true)}</select>
     ${quickPatientFields("af")}
     <div class="grid2">
       <div><label class="f">اليوم</label><input id="af-date" type="date" value="${a ? a.date : (presetDate || selDate)}"></div>
@@ -2082,6 +2095,7 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
       <option value="followup" ${a && a.kind === "followup" ? "selected" : ""} ${!a && presetKind === "followup" ? "selected" : ""}>متابعة</option>
     </select>
     <button class="fab gold" style="margin-top:18px" onclick="saveAppt('${id || ""}')">حفظ</button>`);
+  fillPatientQuick("af");
 }
 async function saveAppt(id) {
   const pid = await resolvePatient("af");
@@ -2160,6 +2174,7 @@ function cfPatientInfo() {
   const pid = sel ? sel.value : "";
   if (!pid) { box.innerHTML = ""; return; }
   const p = patientById(pid);
+  fillPatientQuick("cf");
   const t = patientTotals(pid);
   const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const last = cs[0];
