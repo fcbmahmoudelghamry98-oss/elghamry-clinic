@@ -306,6 +306,8 @@
   .invcat .cv { font-size: 12.5px; font-weight: 800; color: var(--gold-deep); margin-top: 7px; }
   .catcount { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 14px; background: var(--gold-wash); color: var(--gold-deep); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
   .catgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(16px); background: var(--charcoal); color: var(--gold-soft); font-weight: 800; font-size: 14px; padding: 12px 22px; border-radius: 30px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; z-index: 999; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .catgrid .invcat { cursor: pointer; }
   .shline { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
   .shline:last-of-type { border-bottom: none; }
@@ -1821,10 +1823,24 @@ let cartMap = {};
 try { cartMap = JSON.parse(localStorage.getItem(CART_KEY) || "{}") || {}; } catch (e) { cartMap = {}; }
 function saveCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(cartMap)); } catch (e) {} }
 function cartCount() { return Object.keys(cartMap).filter(id => { const it = DB.items.find(i => i.id === id); return it && it.active !== false; }).length; }
-function addToCart(id) { if (!cartMap[id]) { const it = DB.items.find(i => i.id === id); cartMap[id] = Math.max(1, num(it ? it.order_qty : 0) || 1); } saveCart(); render(); }
+let toastTimer = null;
+function showToast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+function addToCart(id) {
+  const isNew = !cartMap[id];
+  if (isNew) { const it = DB.items.find(i => i.id === id); cartMap[id] = Math.max(1, num(it ? it.order_qty : 0) || 1); }
+  saveCart(); render();
+  showToast(isNew ? "تمت الإضافة لسلة الطلبات ✓" : "الصنف موجود في سلة الطلبات أصلاً");
+}
 function cartSetQty(id, q) { q = num(q); if (q <= 0) delete cartMap[id]; else cartMap[id] = q; saveCart(); render(); }
 function cartRemove(id) { delete cartMap[id]; saveCart(); render(); }
-function addLowToCart() { lowStockItems().forEach(i => { if (!cartMap[i.id]) cartMap[i.id] = Math.max(1, num(i.order_qty) || 1); }); saveCart(); render(); }
+function addLowToCart() { let added = 0; lowStockItems().forEach(i => { if (!cartMap[i.id]) { cartMap[i.id] = Math.max(1, num(i.order_qty) || 1); added++; } }); saveCart(); render(); if (added) showToast("تمت إضافة " + added + " صنف لسلة الطلبات ✓"); }
 function clearCart() { cartMap = {}; saveCart(); render(); }
 function openCart() { invCart = true; invCatId = null; invShort = false; invStock = false; openItemId = null; render(); }
 async function toggleLow(id) {
