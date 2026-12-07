@@ -305,6 +305,8 @@
   .invcat .cm .warn { color: var(--due); font-weight: 800; }
   .invcat .cv { font-size: 12.5px; font-weight: 800; color: var(--gold-deep); margin-top: 7px; }
   .catcount { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 14px; background: var(--gold-wash); color: var(--gold-deep); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .catgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .catgrid .invcat { cursor: pointer; }
   .shline { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
   .shline:last-of-type { border-bottom: none; }
   .shline .shn { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
@@ -1758,22 +1760,17 @@ function viewInventory() {
   const catCard = (cid, nm) => {
     const its = cid === null ? itemsOfCat(null) : itemsOfCat(cid);
     const lowN = its.filter(i => isLow(i)).length;
-    return `<div class="card" style="cursor:pointer" onclick="openCat('${cid === null ? "nocat" : cid}')">
-      <div class="srow" style="align-items:center">
-        <div class="catcount">${its.length}</div>
-        <div class="grow">
-          <b style="font-size:16px">${esc(nm)}</b>
-          <div class="muted">${its.length ? its.length + " صنف" : "مفيش أصناف لسه"}${lowN ? " · " + lowN + " ناقص" : ""}</div>
-        </div>
-        <div style="text-align:left">
-          ${lowN ? `<span class="chip due">ناقص</span>` : ""}
-          <div class="chev" style="font-size:18px;color:var(--muted);margin-top:4px">‹</div>
-        </div>
-      </div>
+    const val = its.reduce((t, i) => t + num(i.qty) * num(i.unit_cost), 0);
+    return `<div class="invcat ${lowN ? "haslow" : ""}" onclick="openCat('${cid === null ? "nocat" : cid}')">
+      <div class="cn">${esc(nm)}</div>
+      <div class="cm">${its.length} صنف${lowN ? ` · <span class="warn">${lowN} ناقص</span>` : ""}</div>
+      <div class="cv">${money(val)}</div>
     </div>`;
   };
+  h += '<div class="catgrid">';
   h += cats.length ? cats.map(c => catCard(c.id, c.name)).join("") : "";
   if (noCat.length) h += catCard(null, "من غير قسم");
+  h += '</div>';
   if (!cats.length && !noCat.length) h += '<div class="card muted">مفيش تصنيفات لسه. ابدأ بـ «+ قسم جديد».</div>';
   h += `<button class="fab gold" onclick="catForm()">+ قسم جديد</button>`;
   return h;
