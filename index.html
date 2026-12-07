@@ -446,7 +446,6 @@ async function refresh() { await loadAll(); render(); }
 const TABS = [
   { id: "cases", label: "النهاردة" },
   { id: "patients", label: "المرضى" },
-  { id: "ortho", label: "التقويم" },
   { id: "expenses", label: "المصروفات" },
   { id: "totals", label: "التقارير", doctorOnly: true }
 ];
@@ -842,7 +841,8 @@ function viewPatientDetail(id) {
         </div>
       </div>`).join("") : ""}
       ${rows || '<div class="card muted">لا توجد جلسات لسه</div>'}
-      <button class="fab" onclick="caseFormFor('${p.id}')">+ إضافة جلسة جديدة</button>`;
+      <button class="fab" onclick="caseFormFor('${p.id}')">+ إضافة جلسة جديدة</button>
+      <button class="btn ghost" style="width:100%" onclick="orthoFormFor('${p.id}')">+ حالة تقويم جديدة للمريض ده</button>`;
   } else if (patientTab === "payments") {
     const pays = [];
     cs.forEach(c => { if (num(c.paid) > 0) pays.push({ date: c.date, label: c.procedure || "حالة", amount: num(c.paid) }); });
@@ -889,6 +889,11 @@ function viewPatientDetail(id) {
 function caseFormFor(patientId) {
   caseForm("");
   const sel = document.getElementById("cf-patient");
+  if (sel) sel.value = patientId;
+}
+function orthoFormFor(patientId) {
+  orthoForm("");
+  const sel = document.getElementById("of-patient");
   if (sel) sel.value = patientId;
 }
 function patientForm(id) {
@@ -954,7 +959,7 @@ function viewOrthoDetail(id) {
   const pays = DB.opay.filter(x => x.ortho_case_id === id);
   const visits = DB.ovisits.filter(x => x.ortho_case_id === id);
   const oph = ophotosOf(id);
-  return `<button class="btn ghost small" onclick="go('ortho')">‹ رجوع للتقويم</button>
+  return `<button class="btn ghost small" onclick="openPatient('${p.id}')">‹ رجوع للمريض</button>
     <div class="card" style="margin-top:10px">
       <div class="row"><b style="font-size:18px">${esc(p.name)}</b>
       <button class="btn ghost small" onclick="orthoForm('${o.id}')">تعديل</button></div>
