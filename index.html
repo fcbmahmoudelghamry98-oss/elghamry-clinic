@@ -482,6 +482,7 @@ let openOrthoId = null;
 let openItemId = null;
 let invCatId = null;
 let apptsOpen = false;
+let weekOpen = false;
 let invShort = false;
 let invStock = false;
 let invCart = false;
@@ -1081,7 +1082,7 @@ function buildNav() {
 }
 function go(tab) {
   currentTab = tab; openPatientId = null; openOrthoId = null; openItemId = null;
-  invCatId = null; invShort = false; invStock = false; invCart = false; apptsOpen = false;
+  invCatId = null; invShort = false; invStock = false; invCart = false; apptsOpen = false; weekOpen = false;
   if (tab !== "cases") monthOpen = false;
   render();
 }
@@ -1180,18 +1181,20 @@ function weekStripHtml() {
     <div class="wk-head">
       <span class="rng">${esc(rng)}</span>
       <div class="navs">
+        <button onclick="toggleWeek()" aria-label="فتح أيام الأسبوع" style="width:auto;padding:0 10px">${weekOpen ? "▲" : "▼"} أيام الأسبوع</button>
         <button onclick="weekNav(-1)" aria-label="الأسبوع اللي فات">‹</button>
         <button onclick="weekNav(1)" aria-label="الأسبوع الجاي">›</button>
       </div>
     </div>
-    <div class="weekstrip">
+    ${weekOpen ? `<div class="weekstrip">
       ${days}
       <button class="mpill ${monthOpen ? "on" : ""}" onclick="toggleMonth()">الشهر كله<span>${esc(monthName(parseDate(selDate)))}</span></button>
     </div>
-    ${monthOpen ? `<div style="margin-top:12px">${monthDaysHtml()}</div>` : ""}
+    ${monthOpen ? `<div style="margin-top:12px">${monthDaysHtml()}</div>` : ""}` : ""}
   </div>`;
 }
 function weekNav(dir) { selDate = isoOf(addDays(parseDate(selDate), 7 * dir)); monthCursor = firstOfMonth(parseDate(selDate)); render(); }
+function toggleWeek() { weekOpen = !weekOpen; if (!weekOpen) monthOpen = false; render(); }
 
 function daySummaryHtml() {
   const dayAppts = DB.appointments.filter(a => a.date === selDate);
