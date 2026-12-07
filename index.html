@@ -1197,20 +1197,9 @@ function weekNav(dir) { selDate = isoOf(addDays(parseDate(selDate), 7 * dir)); m
 function toggleWeek() { weekOpen = !weekOpen; if (!weekOpen) monthOpen = false; render(); }
 
 function daySummaryHtml() {
-  const dayAppts = DB.appointments.filter(a => a.date === selDate);
-  const came = dayAppts.filter(a => a.done).length;
-  const notDone = dayAppts.filter(a => !a.done).length;
-  const upcoming = selDate >= todayISO() ? notDone : 0;
-  const missed = selDate >= todayISO() ? 0 : notDone;
   const collected = dayIncome(selDate);
   const outstanding = DB.cases.filter(c => c.date === selDate).reduce((s, c) => s + Math.max(0, caseRemaining(c)), 0);
   return `<div class="sumcard">
-    <div class="sumrow">
-      <div><div class="lbl">حجوزات</div><div class="val">${dayAppts.length}</div></div>
-      <div><div class="lbl">جت</div><div class="val green">${came}</div></div>
-      <div><div class="lbl">جاي</div><div class="val gold">${upcoming}</div></div>
-      <div><div class="lbl">ملحقش</div><div class="val red">${missed}</div></div>
-    </div>
     <div class="sumfoot">
       <div class="f"><div class="lbl">محصل اليوم</div><div class="val gold">${money(collected)}</div></div>
       <div class="f"><div class="lbl">متبقي على اليوم</div><div class="val">${money(outstanding)}</div></div>
@@ -1247,6 +1236,15 @@ function viewCases() {
   h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «حالة جديدة» لما أول حالة تيجي</div>';
   h += `<button class="btn ghost" style="width:100%;margin-top:14px" onclick="toggleAppts()">حجوزات النهاردة · ${appts.length} ${apptsOpen ? "▲" : "▼"}</button>`;
   if (apptsOpen) {
+    const came = appts.filter(a => a.done).length;
+    const notDone = appts.length - came;
+    const upcoming = selDate >= todayISO() ? notDone : 0;
+    const missed = selDate >= todayISO() ? 0 : notDone;
+    h += `<div class="sumcard" style="margin-top:12px"><div class="sumrow">
+      <div><div class="lbl">جت</div><div class="val green">${came}</div></div>
+      <div><div class="lbl">جاي</div><div class="val gold">${upcoming}</div></div>
+      <div><div class="lbl">ملحقش</div><div class="val red">${missed}</div></div>
+    </div></div>`;
     h += `<h2 class="sec"><span>مواعيد اليوم · ${appts.length}</span>
       <span class="legend"><span><i style="background:var(--gold)"></i>حجز جديد</span><span><i style="background:var(--follow)"></i>متابعة</span></span></h2>`;
     h += `<div>${timelineHtml(appts)}</div>`;
