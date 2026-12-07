@@ -649,7 +649,7 @@ function invUncounted() {
 }
 function lowStockItems() {
   if (invUncounted()) return [];
-  return DB.items.filter(i => i.active !== false && num(i.qty) <= num(i.min_qty));
+  return DB.items.filter(i => i.active !== false && num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty));
 }
 function stockValue() {
   return DB.items.reduce((s, i) => s + num(i.qty) * num(i.unit_cost), 0);
@@ -665,7 +665,7 @@ function catValue(cid) {
 }
 function shortages() {
   const uncounted = invUncounted();
-  return (DB.items || []).filter(i => i.active !== false && ((!uncounted && num(i.qty) <= num(i.min_qty)) || num(i.order_qty) > 0));
+  return (DB.items || []).filter(i => i.active !== false && ((!uncounted && num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)) || num(i.order_qty) > 0));
 }
 function wantQty(it) {
   const w = num(it.order_qty);
@@ -1676,12 +1676,12 @@ function totalsNav(dir) {
 
 /* ============ المخزن ============ */
 function byLowThenName(a, b) {
-  const la = num(a.qty) <= num(a.min_qty) ? 0 : 1, lb = num(b.qty) <= num(b.min_qty) ? 0 : 1;
+  const la = num(a.min_qty) > 0 && num(a.qty) <= num(a.min_qty) ? 0 : 1, lb = num(b.min_qty) > 0 && num(b.qty) <= num(b.min_qty) ? 0 : 1;
   if (la !== lb) return la - lb;
   return String(a.name || "").localeCompare(String(b.name || ""), "ar");
 }
 function itemRow(i) {
-  const lowIt = num(i.qty) <= num(i.min_qty);
+  const lowIt = num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty);
   return `<div class="card inv-item ${lowIt ? "low" : ""}">
     <div class="unit">${esc(i.unit || "علبة")}</div>
     <div class="nm" onclick="openItem('${i.id}')">
@@ -1697,7 +1697,7 @@ function itemRow(i) {
 }
 function catCard(c) {
   const its = itemsOfCat(c.id);
-  const lowN = its.filter(i => num(i.qty) <= num(i.min_qty)).length;
+  const lowN = its.filter(i => num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)).length;
   return `<div class="invcat ${lowN ? "haslow" : ""}" onclick="openCat('${c.id}')">
     <div class="cn">${esc(c.name)}</div>
     <div class="cm">${its.length} صنف${lowN ? ` · <span class="warn">${lowN} ناقص</span>` : ""}</div>
@@ -1730,6 +1730,9 @@ function viewInventory() {
     <span class="t">${low.length ? low.length + " صنف نواقص — اعمل طلب مواد" : "مفيش نواقص — طلب مواد"}</span>
     <span class="gold" style="font-size:13px">›</span>
   </div>`;
+  if (items.length && !items.some(i => num(i.min_qty) > 0)) {
+    h += `<div class="card" style="font-size:12.5px;color:var(--ink-soft)">لسه محددتش الحد الأدنى لأي صنف. افتح الصنف وحط الحد الأدنى، وأول ما الكمية توصله هيظهر هنا وفي نواقص.</div>`;
+  }
   if (notCounted) {
     h += `<div class="card" onclick="openStocktake()" style="border-color:var(--gold-soft);background:var(--gold-wash)">
       <div class="row"><b>ابدأ جرد المخزن</b><span class="gold">›</span></div>
@@ -1756,7 +1759,7 @@ function viewCategory(cid) {
   const c = DB.categories.find(x => x.id === cid);
   if (!c) return '<div class="card muted">القسم مش موجود</div>';
   const its = itemsOfCat(cid).slice().sort(byLowThenName);
-  const lowN = its.filter(i => num(i.qty) <= num(i.min_qty)).length;
+  const lowN = its.filter(i => num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)).length;
   let h = `<button class="btn ghost small" onclick="go('inventory')">› رجوع للمخزن</button>`;
   h += `<div class="pagehead" style="padding-top:14px">
     <div><div class="kicker">${its.length} صنف${lowN ? " · " + lowN + " ناقص" : ""} · ${money(catValue(cid))}</div><h2>${esc(c.name)}</h2></div>
@@ -1837,7 +1840,7 @@ function viewItemDetail(id) {
   const it = DB.items.find(i => i.id === id);
   if (!it) return '<div class="card muted">الصنف غير موجود</div>';
   const moves = DB.movements.filter(m => m.item_id === id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const lowIt = num(it.qty) <= num(it.min_qty);
+  const lowIt = num(it.min_qty) > 0 && num(it.qty) <= num(it.min_qty);
   const cat = DB.categories.find(c => c.id === it.category_id);
   return `<button class="btn ghost small" onclick="go('inventory')">› رجوع للمخزن</button>
     <div class="card" style="margin-top:10px">
