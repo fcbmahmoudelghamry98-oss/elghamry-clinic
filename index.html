@@ -209,7 +209,7 @@ let me = null;              // مستخدم Auth الحالي
 let myRole = "assistant";   // الدور من جدول profiles
 let DB = { patients: [], cases: [], photos: [], expenses: [], appointments: [], ortho: [], opay: [], ovisits: [], ophotos: [] };
 let photoUrls = {};         // path -> signed url
-let currentTab = "today";
+let currentTab = "cases";
 let selDate = todayISO();   // يوم صفحة اليوم
 let monthCursor = firstOfMonth(new Date()); // شهر قائمة أيام الشهر
 let monthOpen = false;      // قائمة أيام الشهر مطوية افتراضياً
@@ -351,8 +351,7 @@ async function refresh() { await loadAll(); render(); }
 
 /* ============ التنقل ============ */
 const TABS = [
-  { id: "today", label: "اليوم" },
-  { id: "cases", label: "الحالات" },
+  { id: "cases", label: "اليوم والحالات" },
   { id: "patients", label: "المرضى" },
   { id: "ortho", label: "التقويم" },
   { id: "expenses", label: "المصروفات" },
@@ -373,12 +372,11 @@ function render() {
   const main = document.getElementById("main");
   if (openPatientId) { main.innerHTML = viewPatientDetail(openPatientId); return; }
   if (openOrthoId) { main.innerHTML = viewOrthoDetail(openOrthoId); return; }
-  if (currentTab === "today") main.innerHTML = viewToday();
-  else if (currentTab === "cases") main.innerHTML = viewCases();
+  if (currentTab === "cases") main.innerHTML = viewCases();
   else if (currentTab === "patients") main.innerHTML = viewPatients();
   else if (currentTab === "ortho") main.innerHTML = viewOrtho();
   else if (currentTab === "expenses") main.innerHTML = viewExpenses();
-  else if (currentTab === "totals") main.innerHTML = isDoctor() ? viewTotals() : viewToday();
+  else if (currentTab === "totals") main.innerHTML = isDoctor() ? viewTotals() : viewCases();
   window.scrollTo(0, 0);
 }
 
@@ -507,7 +505,7 @@ function monthDaysHtml() {
     </div>
     <div class="daylist">${cells}</div>`;
 }
-function viewToday() {
+function viewCases() {
   const appts = DB.appointments.filter(a => a.date === selDate);
   const dayCases = DB.cases.filter(c => c.date === selDate);
   const dayExp = DB.expenses.filter(e => e.date === selDate);
@@ -518,13 +516,16 @@ function viewToday() {
       <input type="date" value="${selDate}" onchange="pickDay(this.value)">
       <div style="font-weight:800;margin-top:6px">${fmtDate(selDate)}</div>
     </div>
-    <button class="fab" onclick="apptForm()">+ حجز / متابعة جديدة</button>
+    <button class="fab" onclick="caseForm()">+ حالة جديدة</button>
+    <button class="fab" style="background:#fff;color:#7A5C00;border:1.5px solid #C9A227" onclick="apptForm()">+ حجز / متابعة جديدة</button>
     <h2 class="sec">مواعيد اليوم (${appts.length})</h2>
     ${appts.length ? appts.map(apptCard).join("") : '<div class="card muted">لا توجد مواعيد في اليوم ده</div>'}
     <h2 class="sec">حالات اليوم (${dayCases.length})</h2>
     ${dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده</div>'}
     <h2 class="sec">مصروفات اليوم (${dayExp.length})</h2>
     ${dayExp.length ? dayExp.map(expenseCard).join("") : '<div class="card muted">لا توجد مصروفات في اليوم ده</div>'}
+    <h2 class="sec">كل الحالات (${DB.cases.length})</h2>
+    ${DB.cases.length ? DB.cases.map(c => caseCard(c, true)).join("") : '<div class="card muted">لا توجد حالات مسجلة لسه</div>'}
     <div class="card" style="margin-top:14px">
       <div class="row" style="display:flex;justify-content:space-between;cursor:pointer" onclick="toggleMonth()">
         <b>أيام الشهر</b><span class="chev ${monthOpen ? "up" : ""}">▾</span>
@@ -588,10 +589,6 @@ async function saveAppt(id) {
 }
 
 /* ============ الحالات ============ */
-function viewCases() {
-  return `<button class="fab" onclick="caseForm()">+ حالة جديدة</button>
-    ${DB.cases.length ? DB.cases.map(c => caseCard(c, true)).join("") : '<div class="card muted">لا توجد حالات مسجلة لسه</div>'}`;
-}
 function caseForm(id) {
   const c = id ? DB.cases.find(x => x.id === id) : null;
   const ph = c ? photosOf(c.id) : [];
