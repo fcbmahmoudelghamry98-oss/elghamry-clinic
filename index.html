@@ -524,22 +524,12 @@ function viewCases() {
     ${dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده</div>'}
     <h2 class="sec">مصروفات اليوم (${dayExp.length})</h2>
     ${dayExp.length ? dayExp.map(expenseCard).join("") : '<div class="card muted">لا توجد مصروفات في اليوم ده</div>'}
-    <h2 class="sec">كل الحالات (${DB.cases.length})</h2>
-    ${DB.cases.length ? DB.cases.map(c => caseCard(c, true)).join("") : '<div class="card muted">لا توجد حالات مسجلة لسه</div>'}
     <div class="card" style="margin-top:14px">
       <div class="row" style="display:flex;justify-content:space-between;cursor:pointer" onclick="toggleMonth()">
         <b>أيام الشهر</b><span class="chev ${monthOpen ? "up" : ""}">▾</span>
       </div>
       ${monthOpen ? monthDaysHtml() : ""}
     </div>`;
-  if (isDoctor()) {
-    h += `<div class="card" style="border-color:#C9A227">
-      <b>حساب اليوم — ${fmtDateShort(selDate)}</b>
-      <div class="stat"><span>الدخل</span><b>${money(inc)}</b></div>
-      <div class="stat"><span>المصروفات</span><b>${money(exp)}</b></div>
-      <div class="stat"><span>الصافي</span><b>${money(inc - exp)}</b></div>
-    </div>`;
-  }
   return h;
 }
 function pickDay(iso) { if (iso) { selDate = iso; monthCursor = firstOfMonth(parseDate(iso)); render(); } }
