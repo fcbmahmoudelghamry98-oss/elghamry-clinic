@@ -379,6 +379,8 @@
   .switch.on { background: var(--gold); }
   .switch.on::after { inset-inline-start: 24px; background: #241F18; }
   @media (min-width: 560px) { .pagehead h2 { font-size: 30px; } }
+  .pickrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: right; background: none; border: none; border-bottom: 1px solid var(--line); padding: 10px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
+  .pickrow:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
@@ -1122,6 +1124,50 @@ function patientOptions(selectedId, withQuick) {
   if (withQuick) h = `<option value="">+ مريض جديد (اكتب بياناته تحت)</option>` + h;
   return h;
 }
+function normTxt(x) {
+  return String(x || "").toLowerCase()
+    .replace(/[ً-ٰٟ]/g, "")
+    .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+}
+function patientPicker(prefix, selectedId) {
+  const sel = selectedId ? patientById(selectedId) : null;
+  return `<input id="${prefix}-psearch" placeholder="ابحث بالاسم أو رقم الملف أو التليفون…" value="${sel ? esc(sel.name) : ""}" oninput="pickerSearch('${prefix}')" autocomplete="off">
+  <input type="hidden" id="${prefix}-patient" value="${sel ? sel.id : ""}">
+  <div id="${prefix}-presults"></div>`;
+}
+function pickerSearch(prefix) {
+  const inp = document.getElementById(prefix + "-psearch");
+  const box = document.getElementById(prefix + "-presults");
+  const hid = document.getElementById(prefix + "-patient");
+  if (!inp || !box || !hid) return;
+  if (hid.value) {
+    const cur = patientById(hid.value);
+    if (!cur || normTxt(inp.value) !== normTxt(cur.name)) hid.value = "";
+  }
+  const q = normTxt(inp.value).trim();
+  if (!q) { box.innerHTML = ""; return; }
+  const digits = q.replace(/\D/g, "");
+  const hits = DB.patients.filter(p =>
+    normTxt(p.name).includes(q) || normTxt(p.phone).includes(q) ||
+    (digits && String(fileNo(p.id)).includes(digits))
+  ).slice(0, 8);
+  box.innerHTML = hits.length
+    ? `<div class="card" style="margin-top:6px;padding:4px 8px">${hits.map(p => `
+      <button type="button" class="pickrow" onclick="pickPatient('${prefix}','${p.id}')">
+        <b>${esc(p.name)}</b><span class="muted">م-${fileNo(p.id)}${p.phone ? " · " + esc(p.phone) : ""}</span>
+      </button>`).join("")}</div>`
+    : `<div class="muted" style="margin-top:6px">مفيش مريض كده — اكتب بياناته تحت وهيتسجل كمريض جديد</div>`;
+}
+function pickPatient(prefix, id) {
+  const p = patientById(id);
+  if (!p) return;
+  document.getElementById(prefix + "-patient").value = id;
+  document.getElementById(prefix + "-psearch").value = p.name;
+  document.getElementById(prefix + "-presults").innerHTML = "";
+  if (prefix === "cf") cfPatientInfo();
+  else fillPatientQuick(prefix);
+}
 function quickPatientFields(prefix) {
   return `<div id="${prefix}-quick">
     <label class="f">اسم المريض الجديد</label>
@@ -1527,14 +1573,11 @@ function viewPatientDetail(id) {
 }
 function caseFormFor(patientId) {
   caseForm("");
-  const sel = document.getElementById("cf-patient");
-  if (sel) sel.value = patientId;
-  cfPatientInfo();
+  pickPatient("cf", patientId);
 }
 function orthoFormFor(patientId) {
   orthoForm("");
-  const sel = document.getElementById("of-patient");
-  if (sel) sel.value = patientId;
+  pickPatient("of", patientId);
 }
 
 /* ============ التقويم ============ */
@@ -2083,7 +2126,7 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
   const a = id ? DB.appointments.find(x => x.id === id) : null;
   openModal(`${modalHead(a ? "تعديل معاد" : "حجز / متابعة جديدة")}
     <label class="f">المريض</label>
-    <select id="af-patient" onchange="fillPatientQuick('af')">${patientOptions(a ? a.patient_id : (presetPatient || ""), true)}</select>
+    ${patientPicker("af", a ? a.patient_id : (presetPatient || ""))}
     ${quickPatientFields("af")}
     <div class="grid2">
       <div><label class="f">اليوم</label><input id="af-date" type="date" value="${a ? a.date : (presetDate || selDate)}"></div>
@@ -2122,7 +2165,7 @@ function caseForm(id) {
   const procVal = c ? String(c.procedure || "") : "";
   openModal(`${modalHead(c ? "تعديل جلسة" : "جلسة جديدة")}
     <label class="f">المريض</label>
-    <select id="cf-patient" onchange="cfPatientInfo()">${patientOptions(c ? c.patient_id : "", true)}</select>
+    ${patientPicker("cf", c ? c.patient_id : "")}
     <div id="cf-pinfo"></div>
     ${quickPatientFields("cf")}
     <div class="grid2">
@@ -2349,7 +2392,7 @@ function orthoForm(id) {
   const oph = o ? ophotosOf(o.id) : [];
   openModal(`${modalHead(o ? "تعديل حالة تقويم" : "حالة تقويم جديدة")}
     <label class="f">المريض</label>
-    <select id="of-patient">${patientOptions(o ? o.patient_id : "", true)}</select>
+    ${patientPicker("of", o ? o.patient_id : "")}
     ${quickPatientFields("of")}
     <label class="f">تاريخ البداية</label>
     <input id="of-start" type="date" value="${o ? o.start_date : selDate}">
