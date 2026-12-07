@@ -2121,10 +2121,13 @@ function caseForm(id) {
       </div>
     </div>
     <label class="f">نوع الإجراء</label>
-    <div class="progchips" id="cf-chips">
-      ${PROC_CHIPS.map(p => `<button type="button" class="${procVal === p ? "on" : ""}" onclick="setProc('${p}')">${p}</button>`).join("")}
-    </div>
-    <input id="cf-proc" placeholder="أو اكتب الإجراء بنفسك" value="${esc(procVal)}" style="margin-top:8px">
+    <select id="cf-proc" onchange="cfProcChange()">
+      <option value="" ${!procVal ? "selected" : ""}>اختار الإجراء…</option>
+      ${PROC_CHIPS.map(p => `<option value="${esc(p)}" ${procVal === p ? "selected" : ""}>${esc(p)}</option>`).join("")}
+      ${procVal && !PROC_CHIPS.includes(procVal) ? `<option value="${esc(procVal)}" selected>${esc(procVal)}</option>` : ""}
+      <option value="__other__">أخرى (اكتبها)…</option>
+    </select>
+    <input id="cf-proc-other" class="hidden" placeholder="اكتب الإجراء" style="margin-top:8px">
     ${isDoctor() ? `<div class="grid3" style="margin-top:12px">
       <div><label class="f">السعر</label><div class="bigfield"><input id="cf-account" type="number" inputmode="decimal" value="${c ? num(c.account) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المدفوع</label><div class="bigfield goldline"><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
@@ -2168,9 +2171,10 @@ function cfPatientInfo() {
     <button class="btn ghost small" style="width:100%;margin-top:8px" onclick="closeModal();openPatient('${pid}')">عرض ملف المريض</button>
   </div>`;
 }
-function setProc(p) {
-  document.getElementById("cf-proc").value = p;
-  document.querySelectorAll("#cf-chips button").forEach(b => b.classList.toggle("on", b.textContent === p));
+function cfProcChange() {
+  const sel = document.getElementById("cf-proc");
+  const other = document.getElementById("cf-proc-other");
+  if (other) other.classList.toggle("hidden", !sel || sel.value !== "__other__");
 }
 function toggleFollow(btn) {
   btn.classList.toggle("on");
@@ -2188,7 +2192,9 @@ async function saveCase(id) {
   const row = {
     patient_id: pid,
     date: document.getElementById("cf-date").value || selDate,
-    procedure: document.getElementById("cf-proc").value.trim(),
+    procedure: document.getElementById("cf-proc").value === "__other__"
+      ? document.getElementById("cf-proc-other").value.trim()
+      : document.getElementById("cf-proc").value.trim(),
     kind: document.getElementById("cf-kind").value
   };
   if (isDoctor()) {
