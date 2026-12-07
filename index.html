@@ -296,6 +296,33 @@
   .alertcard { background: var(--gold-wash); border: 1px solid var(--gold-soft); border-radius: var(--r); padding: 13px 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .alertcard .t { font-size: 13.5px; font-weight: 800; color: var(--ink); }
   .alertcard .d { width: 10px; height: 10px; border-radius: 50%; background: var(--due); flex: 0 0 auto; }
+
+  /* ===== المخزن: شكل الصورة (كروت + فلاتر + صفوف) ===== */
+  .invstats { display: flex; gap: 8px; margin-top: 12px; }
+  .invstat { flex: 1; text-align: center; padding: 10px 4px; margin-bottom: 0; }
+  .invstat b { font-size: 20px; display: block; line-height: 1.15; }
+  .invstat span { font-size: 11px; color: var(--muted); font-weight: 800; }
+  .invstat.bad { border-color: #EBC5C0; }
+  .invstat.bad b { color: var(--due); }
+  .invstat.warnb { border-color: #EBD9A0; }
+  .invstat.warnb b { color: var(--gold-deep); }
+  #inv-q { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; font-family: inherit; font-size: 14px; }
+  .invchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .invchip { border: 1px solid var(--line); background: #fff; border-radius: 20px; padding: 6px 13px; font-weight: 800; font-size: 12.5px; color: var(--ink-soft); font-family: inherit; }
+  .invchip.on { background: var(--gold); border-color: var(--gold); color: #fff; }
+  .invrow { display: flex; gap: 10px; align-items: center; }
+  .invrow.low { border-color: #EBC5C0; }
+  .invrow .nm { flex: 1; min-width: 0; }
+  .invrow .nm b { font-size: 15.5px; }
+  .invrow .nm .sub { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .invrow .qbtns { display: flex; align-items: center; gap: 7px; }
+  .invrow .qbtns button { width: 34px; height: 34px; border-radius: 10px; border: none; background: var(--gold-wash); color: var(--gold-deep); font-size: 17px; font-weight: 800; line-height: 1; }
+  .invrow .qbtns button.goldb { background: var(--gold); color: #fff; }
+  .invrow .qbtns .qv { font-size: 16px; min-width: 22px; text-align: center; }
+  .invbtns { display: flex; gap: 8px; margin-top: 14px; }
+  .invbtns .btn { flex: 1; padding: 12px 0; font-size: 14px; text-align: center; }
+  .btn.dark { background: var(--charcoal); color: #F3EBDD; border: none; }
+  .btn.gold { background: var(--gold); color: #fff; border: none; }
   /* ===== المخزن: أقسام ونواقص ===== */
   .catlist { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
   .invcat { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 13px 14px; box-shadow: var(--shadow); }
@@ -476,6 +503,9 @@ let openItemId = null;
 let invCatId = null;
 let invShort = false;
 let invStock = false;
+let invTab = "items";
+let invChip = "all";
+let invQuery = "";
 let totalsMode = "daily";
 let totalsDate = todayISO();
 let totalsMonth = firstOfMonth(new Date());
@@ -1004,6 +1034,12 @@ async function loadAll() {
   const next = EMPTY_DB();
   LOAD_DEFS.forEach((d, i) => { next[d[1]] = results[i] || []; });
   DB = next;
+  if (!MISSING.inventory_items) {
+    try {
+      const pr = await sb.from("inventory_items").select("expiry_date").limit(1);
+      if (pr.error) MISSING.expiry = true; else delete MISSING.expiry;
+    } catch (e) { /* تجاهل */ }
+  }
   isOffline = false;
   setOffline(false);
   photoUrls = {};
@@ -1056,7 +1092,7 @@ function buildNav() {
 }
 function go(tab) {
   currentTab = tab; openPatientId = null; openOrthoId = null; openItemId = null;
-  invCatId = null; invShort = false; invStock = false;
+  invCatId = null; invShort = false; invStock = false; invTab = "items"; invChip = "all"; invQuery = "";
   if (tab !== "cases") monthOpen = false;
   render();
 }
@@ -1704,52 +1740,120 @@ function catCard(c) {
     <div class="cv">${money(catValue(c.id))}</div>
   </div>`;
 }
+function expDateOf(i) { return i && i.expiry_date ? String(i.expiry_date).slice(0, 10) : ""; }
+function expSoon(i) {
+  const e = expDateOf(i);
+  if (!e) return false;
+  const days = (new Date(e + "T00:00:00") - new Date(todayISO() + "T00:00:00")) / 86400000;
+  return days <= 60;
+}
+function invStatus(i) {
+  if (num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)) return { t: "ناقص", c: "due" };
+  if (expSoon(i)) return { t: "صلاحية قربت", c: "pre" };
+  return { t: "تمام", c: "ok" };
+}
+function invRow(i) {
+  const st = invStatus(i);
+  const cat = (DB.categories || []).find(c => c.id === i.category_id);
+  const e = expDateOf(i);
+  const meta = [cat ? esc(cat.name) : "من غير قسم", esc(i.unit || "علبة")].join(" · ")
+    + (num(i.min_qty) > 0 ? " · حد التنبيه " + fmtQty(i.min_qty) : "")
+    + (e ? " · صلاحية " + e.slice(5, 7) + "/" + e.slice(0, 4) : "");
+  return `<div class="card invrow ${st.c === "due" ? "low" : ""}">
+    <div class="nm" onclick="openItem('${i.id}')"><b>${esc(i.name)}</b> <span class="chip ${st.c}">${st.t}</span>
+      <div class="sub">${meta}</div></div>
+    <div class="qbtns">
+      <button onclick="moveForm('out','${i.id}')" aria-label="صرف">−</button>
+      <b class="qv" ${st.c === "due" ? 'style="color:var(--due)"' : ""}>${fmtQty(i.qty)}</b>
+      <button class="goldb" onclick="moveForm('in','${i.id}')" aria-label="وارد">+</button>
+    </div>
+  </div>`;
+}
+function invListHtml() {
+  if (invTab === "moves") {
+    const mv = (DB.movements || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    if (!mv.length) return '<div class="card muted">مفيش حركات مسجلة لسه.</div>';
+    return `<div class="card">${mv.slice(0, 80).map(m => {
+      const it = itemsById(m.item_id);
+      return `<div class="movrow">
+        <span class="muted">${fmtDateShort(m.date)}</span>
+        <span>${esc(it.name)}${m.note ? " · " + esc(m.note) : ""}</span>
+        <span class="${m.direction === "in" ? "in" : "out"}">${m.direction === "in" ? "+" : "−"}${fmtQty(m.qty)}</span>
+        <span class="muted">${money(num(m.qty) * num(m.unit_cost))}</span>
+      </div>`;
+    }).join("")}</div>`;
+  }
+  let list = (DB.items || []).filter(i => i.active !== false);
+  if (invChip === "none") list = list.filter(i => !i.category_id);
+  else if (invChip !== "all") list = list.filter(i => i.category_id === invChip);
+  if (invQuery) { const q = invQuery.trim(); list = list.filter(i => String(i.name || "").includes(q)); }
+  list = list.slice().sort(byLowThenName);
+  if (!list.length) return '<div class="card muted">مفيش أصناف مطابقة.</div>';
+  return list.map(invRow).join("");
+}
+function invSetChip(id) { invChip = id; render(); }
+function invSetTab(t) { invTab = t; render(); }
+function invSearch(v) { invQuery = v; const el = document.getElementById("inv-list"); if (el) el.innerHTML = invListHtml(); }
 function viewInventory() {
   const items = DB.items.filter(i => i.active !== false);
   const low = lowStockItems();
-  const monthStart = isoOf(firstOfMonth(new Date()));
-  const matMonth = materialsCostBetween(monthStart, todayISO());
+  const exp = MISSING.expiry ? [] : items.filter(expSoon);
   const cats = invCats();
   const noCat = itemsOfCat(null);
   const notCounted = items.length && items.every(i => num(i.qty) === 0);
-  let h = pageHead(items.length + " صنف · " + cats.length + " قسم", "المخزن", avatar(shortDocName() || "د", true));
+  let h = pageHead("مواد ومستهلكات العيادة", "المخزن", avatar(shortDocName() || "د", true));
   if (MISSING.inventory_items) {
     h += `<div class="ok-note">جداول المخزن لسه مااتعملتش في قاعدة البيانات. شغّل ملف <b>inventory-migration.sql</b> في Supabase مرة واحدة، وبعدها الصفحة دي هتشتغل.</div>`;
   }
-  h += `<div class="card darkcard">
-    <div class="muted">قيمة المخزون</div>
-    <div class="big">${money(stockValue())}</div>
-    <div class="cols">
-      <div><div class="lbl">أصناف</div><b>${items.length}</b></div>
-      <div><div class="lbl">نواقص</div><b style="color:${low.length ? "#E88A7E" : "var(--gold-soft)"}">${low.length}</b></div>
-      <div><div class="lbl">صرف الشهر</div><b>${money(matMonth)}</b></div>
-    </div>
+  if (!MISSING.inventory_items && MISSING.expiry) {
+    h += `<div class="ok-note">لتفعيل تنبيهات انتهاء الصلاحية، شغّل ملف <b>inventory-expiry-migration.sql</b> في Supabase مرة واحدة.</div>`;
+  }
+  h += `<div class="invstats">
+    <div class="card invstat"><b>${items.length}</b><span>صنف</span></div>
+    <div class="card invstat ${low.length ? "bad" : ""}"><b>${low.length}</b><span>ناقص</span></div>
+    <div class="card invstat ${exp.length ? "warnb" : ""}"><b>${exp.length}</b><span>صلاحية قربت</span></div>
   </div>`;
-  h += `<div class="alertcard" onclick="openShort()">
-    <span class="d" style="background:${low.length ? "var(--due)" : "var(--gold)"}"></span>
-    <span class="t">${low.length ? low.length + " صنف نواقص — اعمل طلب مواد" : "مفيش نواقص — طلب مواد"}</span>
-    <span class="gold" style="font-size:13px">›</span>
-  </div>`;
+  if (low.length) {
+    h += `<div class="alertcard" onclick="openShort()">
+      <span class="d" style="background:var(--due)"></span>
+      <span class="t">⚠ ${low.length} أصناف وصلت حد التنبيه: ${low.slice(0, 3).map(i => esc(i.name)).join(" · ")}</span>
+      <span class="gold" style="font-size:13px">طلب مواد ›</span>
+    </div>`;
+  } else if (exp.length) {
+    h += `<div class="alertcard" onclick="invSetTab('items')">
+      <span class="d" style="background:var(--gold)"></span>
+      <span class="t">⏰ ${exp.length} صنف صلاحيته قربت تنتهي: ${exp.slice(0, 3).map(i => esc(i.name)).join(" · ")}</span>
+      <span class="gold" style="font-size:13px">›</span>
+    </div>`;
+  }
   if (items.length && !items.some(i => num(i.min_qty) > 0)) {
-    h += `<div class="card" style="font-size:12.5px;color:var(--ink-soft)">لسه محددتش الحد الأدنى لأي صنف. افتح الصنف وحط الحد الأدنى، وأول ما الكمية توصله هيظهر هنا وفي نواقص.</div>`;
+    h += `<div class="card" style="font-size:12.5px;color:var(--ink-soft);margin-top:10px">لسه محددتش الحد الأدنى لأي صنف. افتح الصنف وحط الحد الأدنى، وأول ما الكمية توصله هيظهر هنا وفي نواقص.</div>`;
   }
   if (notCounted) {
-    h += `<div class="card" onclick="openStocktake()" style="border-color:var(--gold-soft);background:var(--gold-wash)">
+    h += `<div class="card" onclick="openStocktake()" style="border-color:var(--gold-soft);background:var(--gold-wash);margin-top:10px">
       <div class="row"><b>ابدأ جرد المخزن</b><span class="gold">›</span></div>
       <div class="muted" style="margin-top:4px">الأصناف متسجلة بأسمائها بس. اكتب الكميات اللي عندك فعلاً مرة واحدة.</div>
     </div>`;
   }
-  h += `<h2 class="sec"><span>الأقسام · ${cats.length}</span><span class="acts">
+  h += `<div class="row" style="margin:12px 2px 0"><span class="muted" style="font-size:12px;font-weight:800">الأقسام: ${cats.length}</span><span class="acts">
       <button class="linkbtn" onclick="catForm()">+ قسم</button>
       ${items.length ? '<button class="linkbtn" onclick="openStocktake()">جرد</button>' : ""}
-    </span></h2>`;
-  h += cats.length
-    ? `<div class="catlist">${cats.map(catCard).join("")}</div>`
-    : '<div class="card muted">مفيش أقسام لسه. ابدأ بـ «+ قسم».</div>';
-  if (noCat.length) {
-    h += `<h2 class="sec"><span>من غير قسم · ${noCat.length}</span></h2>` + noCat.slice().sort(byLowThenName).map(itemRow).join("");
-  }
-  h += `<button class="fab gold" onclick="itemForm()">+ صنف جديد</button>`;
+    </span></div>`;
+  h += `<input id="inv-q" placeholder="دوّر على صنف…" value="${esc(invQuery)}" oninput="invSearch(this.value)">`;
+  h += `<div class="invchips">
+    <button class="invchip ${invChip === "all" ? "on" : ""}" onclick="invSetChip('all')">الكل</button>
+    ${cats.map(c => `<button class="invchip ${invChip === c.id ? "on" : ""}" onclick="invSetChip('${c.id}')">${esc(c.name)}</button>`).join("")}
+    ${noCat.length ? `<button class="invchip ${invChip === "none" ? "on" : ""}" onclick="invSetChip('none')">من غير قسم</button>` : ""}
+  </div>`;
+  h += `<div class="ptabs">
+    <button class="${invTab === "items" ? "active" : ""}" onclick="invSetTab('items')">الأصناف</button>
+    <button class="${invTab === "moves" ? "active" : ""}" onclick="invSetTab('moves')">الحركات</button>
+  </div>`;
+  h += `<div id="inv-list">${invListHtml()}</div>`;
+  h += `<div class="invbtns">
+    <button class="btn gold" onclick="itemForm()">+ صنف جديد</button>
+    <button class="btn dark" onclick="moveForm('in')">+ تسجيل شراء</button>
+  </div>`;
   return h;
 }
 function openCat(id) { invCatId = id; invShort = false; invStock = false; openItemId = null; render(); }
@@ -1852,6 +1956,7 @@ function viewItemDetail(id) {
       </div>
       <div class="stat" style="margin-top:8px"><span>القسم</span><b>${esc(cat ? cat.name : "من غير قسم")}</b></div>
       <div class="stat"><span>الوحدة</span><b>${esc(it.unit || "—")}</b></div>
+      ${it.expiry_date ? `<div class="stat"><span>الصلاحية</span><b>${fmtDateShort(it.expiry_date)}${expSoon(it) ? ' · <span class="warn">قربت تنتهي</span>' : ""}</b></div>` : ""}
       <div class="stat"><span>المورد</span><b>${esc(it.supplier || "—")}</b></div>
       <div class="stat"><span>تليفون المورد</span><b>${esc(it.supplier_phone || "—")}</b></div>
       ${num(it.order_qty) ? `<div class="stat"><span>في طلب المواد</span><b>${fmtQty(it.order_qty)} ${esc(it.unit || "")}</b></div>` : ""}
@@ -2444,6 +2549,8 @@ function itemForm(id, catId) {
     <input id="if-phone" type="tel" inputmode="tel" value="${it ? esc(it.supplier_phone || "") : ""}" placeholder="01xxxxxxxxx">
     <label class="f">الكمية المطلوبة في طلب المواد (اختياري)</label>
     <input id="if-order" type="number" inputmode="decimal" value="${it && num(it.order_qty) ? num(it.order_qty) : ""}" placeholder="سيبه فاضي لو مش محتاجه دلوقتي">
+    ${MISSING.expiry ? "" : `<label class="f">تاريخ انتهاء الصلاحية (اختياري)</label>
+    <input id="if-expiry" type="date" value="${it && it.expiry_date ? String(it.expiry_date).slice(0, 10) : ""}">`}
     <button class="fab gold" style="margin-top:16px" onclick="saveItem('${id || ""}')">حفظ الصنف</button>
     ${it ? `<div class="muted" style="text-align:center;margin-top:8px">تعديل الكمية هنا بيسجل الرقم زي ما هو. الأفضل تسجل وارد/صرف من صفحة الصنف.</div>` : ""}`);
 }
@@ -2461,6 +2568,7 @@ async function saveItem(id) {
     supplier: document.getElementById("if-supplier").value.trim(),
     supplier_phone: document.getElementById("if-phone").value.trim(),
     order_qty: num(document.getElementById("if-order").value),
+    ...(document.getElementById("if-expiry") ? { expiry_date: document.getElementById("if-expiry").value || null } : {}),
     active: true
   };
   const r = id ? await dbUpdate("inventory_items", id, row)
