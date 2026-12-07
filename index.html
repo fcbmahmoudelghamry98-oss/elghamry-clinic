@@ -1224,8 +1224,7 @@ function viewCases() {
   const dayCases = DB.cases.filter(c => c.date === selDate);
   const low = lowStockItems();
   const title = isDoctor() && shortDocName() ? "أهلاً دكتور " + shortDocName() : "أهلاً";
-  let h = pageHead(fmtDate(selDate), title,
-    `<button class="darkpill" onclick="patientForm()"><span class="plus">+</span> إضافة مريض</button>`);
+  let h = pageHead(fmtDate(selDate), title, "");
   h += weekStripHtml();
   if (isDoctor()) h += daySummaryHtml();
   h += `<button class="goldpill" style="width:100%;justify-content:center;padding:14px;margin-top:12px" onclick="addChooser()"><span class="plus">+</span> إضافة</button>`;
@@ -1260,7 +1259,8 @@ function toggleAppts() { apptsOpen = !apptsOpen; render(); }
 function addChooser() {
   openModal(`${modalHead("عايز تضيف إيه؟")}
     <button class="fab gold" onclick="closeModal();caseForm()">حالة جديدة</button>
-    <button class="fab alt" onclick="closeModal();apptForm()">حجز / متابعة</button>`);
+    <button class="fab alt" onclick="closeModal();apptForm()">حجز / متابعة</button>
+    <button class="fab alt" onclick="closeModal();patientForm()">مريض جديد</button>`);
 }
 function monthNav(dir) { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + dir, 1); render(); }
 function toggleMonth() { monthOpen = !monthOpen; if (monthOpen) monthCursor = firstOfMonth(parseDate(selDate)); render(); }
