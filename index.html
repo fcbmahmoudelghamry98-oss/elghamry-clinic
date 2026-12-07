@@ -322,22 +322,18 @@
   /* ===== خريطة الأسنان ===== */
   .arch { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 10px 9px 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
   .arch .arch-lbl { font-size: 11.5px; font-weight: 800; color: var(--muted); text-align: center; margin-bottom: 7px; }
-  .teeth { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
-  .tooth {
-    aspect-ratio: 1 / 1.2; border-radius: 12px 12px 9px 9px; border: 1.5px solid var(--line);
-    background: #FCFAF5; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 12px; font-weight: 800; color: var(--ink-soft); padding: 0;
-  }
-  .tooth .tn { font-size: 9px; font-weight: 800; color: var(--muted); }
-  .tooth .tc { font-size: 11.5px; font-weight: 800; margin-top: 1px; }
-  .tooth.c-caries { background: #FBE3E0; border-color: #E9B7B0; color: #9C2B22; }
-  .tooth.c-filled { background: #E9F0FA; border-color: #B9CCE6; color: #2E4A72; }
-  .tooth.c-root { background: #F1E6F7; border-color: #CDB3DE; color: #5B3B74; }
-  .tooth.c-missing { background: #EDEAE3; border-color: #D5CFC2; color: #7A7364; }
-  .tooth.c-fracture { background: #FDF0DE; border-color: #E7C79A; color: #8A5A16; }
-  .tooth.c-crown { background: linear-gradient(180deg,#F8EFD9,#EBD9B2); border-color: var(--gold); color: var(--gold-deep); }
-  .tooth.c-implant { background: #E2EDE9; border-color: #A7C4B8; color: #1E4D3E; }
-  .tooth.c-missing .tc { color: #C0392B; font-size: 14px; }
+  .jawrow { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+  .toothcell { background: none; border: none; padding: 1px 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .toothcell svg { width: 100%; height: auto; display: block; }
+  .toothcell .tnum { font-size: 8.5px; font-weight: 800; color: var(--muted); line-height: 1; }
+  .toothcell:active svg { transform: scale(.92); }
+  .legendteeth .c-caries { background: #F3D9B8; color: #7A4A21; }
+  .legendteeth .c-filled { background: #B9CCE6; color: #2E4A72; }
+  .legendteeth .c-root { background: #E4D3F2; color: #5B3B74; }
+  .legendteeth .c-missing { background: #EDEAE3; color: #C0392B; }
+  .legendteeth .c-fracture { background: #FDF0DE; color: #8A5A16; }
+  .legendteeth .c-crown { background: #F3C1C1; color: #8E2F2F; }
+  .legendteeth .c-implant { background: #CBDEE9; color: #33566B; }
   .legendteeth { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
   .legendteeth span { font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 20px; }
   .toothsheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
@@ -379,6 +375,12 @@
   .switch.on { background: var(--gold); }
   .switch.on::after { inset-inline-start: 24px; background: #241F18; }
   @media (min-width: 560px) { .pagehead h2 { font-size: 30px; } }
+  .stickybar { position: sticky; top: 54px; z-index: 39; display: flex; align-items: center; gap: 10px; background: rgba(246,242,233,.96); backdrop-filter: blur(8px); padding: 8px 2px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  .stickybar .grow { flex: 1; min-width: 0; }
+  .stickybar b { font-size: 16px; }
+  .iconbtn { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid var(--line); font-size: 17px; text-decoration: none; flex: none; }
+  .iconbtn.wa { background: #E7F6EC; border-color: #BFE6CC; }
+  .alertstrip { background: #FBEEEE; border: 1px solid #EFC9C9; color: var(--due); font-weight: 800; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; }
   .pickrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: right; background: none; border: none; border-bottom: 1px solid var(--line); padding: 10px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
   .pickrow:last-child { border-bottom: none; }
 </style>
@@ -1565,7 +1567,15 @@ function viewPatientDetail(id) {
   }
   return `${pageHead("ملف المريض · م-" + fileNo(p.id), p.name,
       `<button class="backbtn" onclick="go('patients')">›</button>`)}
-    <div class="muted" style="margin-top:-6px;padding:0 2px 10px">${esc(p.phone || "من غير تليفون")}${p.age != null ? " · سنة " + p.age : ""}${HAS_PATEXT && p.address ? " · " + esc(p.address) : ""}</div>
+    <div class="stickybar">
+      ${avatar(p.name, true)}
+      <div class="grow">
+        <b>${esc(p.name)}</b>
+        <div class="muted">${p.age != null ? "سنة " + p.age + " · " : ""}${esc(p.phone || "من غير تليفون")}</div>
+      </div>
+      ${p.phone ? `<a class="iconbtn" href="tel:+${waNumber(p.phone)}" aria-label="اتصال">📞</a><a class="iconbtn wa" href="https://wa.me/${waNumber(p.phone)}" target="_blank" aria-label="واتساب">💬</a>` : ""}
+    </div>
+    ${HAS_PATEXT && p.medications ? `<div class="alertstrip">⚠ أدوية وحالات مهمة: ${esc(p.medications)}</div>` : ""}
     ${missedAppts(p.id).length ? `<div class="card" style="background:#FBEEEE;border-color:#EFC9C9;color:var(--due);font-weight:800">⚠ المريض ده ليه ${missedAppts(p.id).length} معاد فات ومجاش${missedAppts(p.id)[0].date ? " — آخرهم " + fmtDateShort(missedAppts(p.id)[0].date) : ""}</div>` : ""}
     <div class="card">
       ${isDoctor() ? `<div class="sum3">
@@ -2076,13 +2086,49 @@ const TOOTH_CONDITIONS = [
   { key: "implant", label: "زراعة", letter: "ز", cls: "c-implant" },
   { key: "missing", label: "مفقود / خلع", letter: "✕", cls: "c-missing" }
 ];
-function toothRow(pid, teeth) {
+const TOOTH_PATHS = {
+  incisor: "M10 4 H30 Q35 4 34.6 12 Q34.3 19 30.5 25.5 Q27.5 31 26 39 Q24.8 47 22.8 51.5 Q21.5 54 20 54 Q18.5 54 17.2 51.5 Q15.2 47 14 39 Q12.5 31 9.5 25.5 Q5.7 19 5.4 12 Q5 4 10 4 Z",
+  canine: "M11 9 Q16 9 20 2.5 Q24 9 29 9 Q34 9 33.6 16 Q33.2 22 29.5 28 Q26.5 33.5 25 41 Q23.8 48 22.4 52 Q21.3 54 20 54 Q18.7 54 17.6 52 Q16.2 48 15 41 Q13.5 33.5 10.5 28 Q6.8 22 6.4 16 Q6 9 11 9 Z",
+  premolar: "M9 6 Q14 2.5 20 6.5 Q26 2.5 31 6 Q35.5 6 35 14 Q34.6 20.5 31 26.5 Q28 32 26.8 39 L25.5 50 Q25 53 23 52.6 Q20.8 52.2 20 47 Q19.2 52.2 17 52.6 Q15 53 14.5 50 L13.2 39 Q12 32 9 26.5 Q5.4 20.5 5 14 Q4.5 6 9 6 Z",
+  molar: "M6 7 Q10 3 14.5 6.5 Q20 3 25.5 6.5 Q30 3 34 7 Q37 10 36.4 17 Q36 23 32.5 28.5 Q30 32.5 29.6 39 L29 50.5 Q28.7 53.5 26.4 53 Q24.3 52.6 23.8 48 L22.5 38.5 Q21.8 35 20 35 Q18.2 35 17.5 38.5 L16.2 48 Q15.7 52.6 13.6 53 Q11.3 53.5 11 50.5 L10.4 39 Q10 32.5 7.5 28.5 Q4 23 3.6 17 Q3 10 6 7 Z",
+  implant: "M15 3 H25 Q27 3 26.6 7 L26 10 L28 12.5 L25.8 14.5 L28 17 L25.8 19 L28 21.5 L25.8 23.5 L26.2 30 Q25.8 42 21.5 51 Q20.6 53 20 53 Q19.4 53 18.5 51 Q14.2 42 13.8 30 L14.2 23.5 L12 21.5 L14.2 19 L12 17 L14.2 14.5 L12 12.5 L14 10 L13.4 7 Q13 3 15 3 Z"
+};
+function toothType(t) {
+  const pos = t % 10;
+  if (pos <= 2) return "incisor";
+  if (pos === 3) return "canine";
+  if (pos <= 5) return "premolar";
+  return "molar";
+}
+function toothSvg(t, condKey, upper) {
+  const type = toothType(t);
+  const flip = upper ? ' transform="translate(0 54) scale(1 -1)"' : "";
+  let inner = "";
+  if (condKey === "implant") {
+    inner = `<path d="${TOOTH_PATHS.implant}" fill="#A9C6D8" stroke="#7E9DB2" stroke-width="1.4"/>`;
+  } else {
+    let fill = "#FCFAF5";
+    if (condKey === "filled") fill = "#8FB4E2";
+    else if (condKey === "crown") fill = "#E79B9B";
+    else if (condKey === "caries") fill = "#D8B28C";
+    else if (condKey === "missing") fill = "#ECE8DE";
+    inner = `<path d="${TOOTH_PATHS[type]}" fill="${fill}" stroke="#C9C2AE" stroke-width="1.4"/>`;
+    if (condKey === "caries") inner += `<ellipse cx="20" cy="11" rx="6" ry="3.6" fill="#7A4A21"/>`;
+    if (condKey === "root") inner += type === "molar"
+      ? `<path d="M14.5 9 V40 M25.5 9 V40" stroke="#6D4C8C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
+      : `<path d="M20 9 V42" stroke="#6D4C8C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    if (condKey === "fracture") inner += `<path d="M14 3 L19 11 L15.5 17 L21 25" stroke="#8A5A16" stroke-width="1.8" fill="none"/>`;
+    if (condKey === "missing") inner += `<path d="M8 7 L32 47 M32 7 L8 47" stroke="#C0392B" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 40 54" aria-hidden="true"><g${flip}>${inner}</g></svg>`;
+}
+function jawRow(pid, teeth, upper) {
   return teeth.map(t => {
     const rec = DB.teeth.find(x => x.patient_id === pid && Number(x.tooth) === t);
-    const cond = TOOTH_CONDITIONS.find(c => c.key === ((rec && rec.condition) || "")) || TOOTH_CONDITIONS[0];
-    return `<button class="tooth ${cond.cls}" onclick="toothForm('${pid}',${t})">
-      <span class="tn">${t}</span><span class="tc">${cond.letter || ""}</span>
-    </button>`;
+    const condKey = (rec && rec.condition) || "";
+    const svg = toothSvg(t, condKey, upper);
+    const num = `<span class="tnum">${t}</span>`;
+    return `<button class="toothcell" onclick="toothForm('${pid}',${t})">${upper ? svg + num : num + svg}</button>`;
   }).join("");
 }
 function dentalChartHtml(pid) {
@@ -2096,14 +2142,10 @@ function dentalChartHtml(pid) {
   return `${pageHead("اضغط على أي ضرس تغيّر حالته", "خريطة الأسنان", "")}
     ${MISSING.tooth_records ? '<div class="ok-note">جدول خريطة الأسنان لسه مااتعملش في قاعدة البيانات — شغّل <b>inventory-migration.sql</b> في Supabase.</div>' : ""}
     <div class="arch"><div class="arch-lbl">الفك العلوي</div>
-      <div class="teeth">${toothRow(pid, upperR)}</div>
-      <div style="height:6px"></div>
-      <div class="teeth">${toothRow(pid, upperL)}</div>
+      <div class="jawrow">${jawRow(pid, upperR.concat(upperL), true)}</div>
     </div>
     <div class="arch"><div class="arch-lbl">الفك السفلي</div>
-      <div class="teeth">${toothRow(pid, lowerL)}</div>
-      <div style="height:6px"></div>
-      <div class="teeth">${toothRow(pid, lowerR)}</div>
+      <div class="jawrow">${jawRow(pid, lowerL.concat(lowerR), false)}</div>
     </div>
     <div class="card">
       <div class="muted" style="margin-bottom:6px">دليل الحالات — ${marked.length} ضرس متعلم عليه</div>
