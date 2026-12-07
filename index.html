@@ -382,6 +382,8 @@
   .iconbtn.wa { background: #E7F6EC; border-color: #BFE6CC; }
   .alertstrip { background: #FBEEEE; border: 1px solid #EFC9C9; color: var(--due); font-weight: 800; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; }
   .alertstrip.ok { background: #EAF4EC; border-color: #CBE3D0; color: #2E6B3E; }
+  .seclabel { font-size: 12.5px; font-weight: 800; color: var(--muted); margin: 12px 2px 8px; }
+  .iconbtn svg { width: 23px; height: 23px; display: block; }
   .datebar { display: inline-flex; align-items: center; gap: 6px; background: #F3EAD3; border: 1px solid #E0CD97; color: var(--gold-deep); font-weight: 800; font-size: 13px; padding: 5px 11px; border-radius: 12px; margin-bottom: 9px; }
   .pickrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: right; background: none; border: none; border-bottom: 1px solid var(--line); padding: 10px 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
   .pickrow:last-child { border-bottom: none; }
@@ -481,7 +483,7 @@ let monthCursor = firstOfMonth(new Date());
 let monthOpen = false;
 let patientSearch = "";
 let patientFilter = "all";
-let patientTab = "sessions";
+let patientTab = "teeth";
 let expMonth = firstOfMonth(new Date());
 let openPatientId = null;
 let openOrthoId = null;
@@ -1508,8 +1510,9 @@ function viewPatients() {
 function keepFocus(el) {
   const v = el.value; el.focus(); el.setSelectionRange(v.length, v.length);
 }
-function openPatient(id) { openPatientId = id; openOrthoId = null; openItemId = null; patientTab = "sessions"; render(); }
+function openPatient(id) { openPatientId = id; openOrthoId = null; openItemId = null; patientTab = "teeth"; render(); }
 function setPatientTab(t) { patientTab = t; render(); }
+const WA_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.13-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.24-.64.8-.78.97-.14.16-.29.18-.54.06-.25-.13-1.05-.38-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.13.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.16-.48-.29z"/></svg>`;
 function viewPatientDetail(id) {
   const p = patientById(id);
   const cs = DB.cases.filter(c => c.patient_id === id);
@@ -1520,7 +1523,14 @@ function viewPatientDetail(id) {
   let body = "";
   if (patientTab === "sessions") {
     const visits = DB.ovisits.filter(v => ortho.some(o => o.id === v.ortho_case_id));
+    const upcoming = appts.filter(a => !a.done && a.date && a.date >= todayStr())
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
     let rows = "";
+    if (upcoming.length) {
+      rows += `<div class="seclabel" style="margin-top:0">مواعيد ومتابعات جاية</div>` +
+        upcoming.map(a => `<div style="margin-bottom:8px">${apptCard(a)}</div>`).join("");
+    }
+    rows += `<button class="btn ghost" style="width:100%;margin-bottom:4px" onclick="apptForm('', '${p.id}')">+ حجز / متابعة جديدة</button>`;
     ortho.forEach(o => {
       rows += `<div class="card" style="border-color:var(--gold-soft)"><div class="srow">
         ${dateChip(o.start_date)}
@@ -1533,6 +1543,7 @@ function viewPatientDetail(id) {
       <button class="btn ghost small" onclick="orthoVisitForm('${o.id}')">+ زيارة شد</button></div>
       </div>`;
     });
+    if (ortho.length || cs.length || visits.length) rows += `<div class="seclabel">الجلسات اللي فاتت</div>`;
     rows += cs.sort((a, b) => String(b.date).localeCompare(String(a.date))).map(c => caseCard(c, true)).join("");
     rows += visits.map(v => `<div class="card"><div class="srow">
         ${dateChip(v.date)}
@@ -1540,7 +1551,7 @@ function viewPatientDetail(id) {
       </div>
       <div class="actions"><button class="btn danger small" onclick="delOrthoVisit('${v.id}')">حذف الزيارة</button></div>
     </div>`).join("");
-    body = `${rows || '<div class="card muted">لا توجد جلسات لسه</div>'}
+    body = `${(rows || "") + ((ortho.length || cs.length || visits.length) ? "" : '<div class="card muted">لا توجد جلسات لسه</div>')}
       <button class="fab gold" onclick="caseFormFor('${p.id}')">+ جلسة جديدة</button>
       <button class="fab alt" onclick="orthoFormFor('${p.id}')">+ حالة تقويم جديدة</button>`;
   } else if (patientTab === "payments") {
@@ -1558,9 +1569,6 @@ function viewPatientDetail(id) {
         <div class="grow"><b>${esc(x.label)}</b></div>
         <div class="amt"><b class="gold">${money(x.amount)}</b></div>
       </div></div>`).join("") : '<div class="card muted">لا توجد مدفوعات لسه</div>'}`;
-  } else if (patientTab === "followups") {
-    body = `${appts.length ? appts.map(a => `<div style="margin-bottom:8px">${apptCard(a)}</div>`).join("") : '<div class="card muted">لا توجد مواعيد أو متابعات</div>'}
-      <button class="fab" onclick="apptForm('', '${p.id}')">+ حجز / متابعة للمريض ده</button>`;
   } else {
     body = dentalChartHtml(p.id);
   }
@@ -1572,10 +1580,16 @@ function viewPatientDetail(id) {
         <b>${esc(p.name)}</b>
         <div class="muted">${p.age != null ? "سنة " + p.age + " · " : ""}${esc(p.phone || "من غير تليفون")}</div>
       </div>
-      ${p.phone ? `<a class="iconbtn" href="tel:+${waNumber(p.phone)}" aria-label="اتصال">📞</a><a class="iconbtn wa" href="https://wa.me/${waNumber(p.phone)}" target="_blank" aria-label="واتساب">💬</a>` : ""}
+      ${p.phone ? `<a class="iconbtn" href="tel:+${waNumber(p.phone)}" aria-label="اتصال">📞</a><a class="iconbtn wa" href="https://wa.me/${waNumber(p.phone)}" target="_blank" aria-label="واتساب">${WA_SVG}</a>` : ""}
     </div>
     ${HAS_PATEXT ? (p.medications ? `<div class="alertstrip">⚠ أدوية وحالات مهمة: ${esc(p.medications)}</div>` : `<div class="alertstrip ok">✓ المريض لا يأخذ أدوية</div>`) : ""}
-    <div class="card">
+    <div class="ptabs">
+      <button class="${patientTab === "teeth" ? "active" : ""}" onclick="setPatientTab('teeth')">الأسنان</button>
+      <button class="${patientTab === "sessions" ? "active" : ""}" onclick="setPatientTab('sessions')">الجلسات والمتابعات</button>
+      <button class="${patientTab === "payments" ? "active" : ""}" onclick="setPatientTab('payments')">المدفوعات</button>
+    </div>
+    ${body}
+        <div class="card" style="margin-top:12px">
       ${isDoctor() ? `<div class="sum3">
         <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(t.total)}</div></div>
         <div><div class="lbl">مدفوع</div><div class="val green">${money(t.paid)}</div></div>
@@ -1586,14 +1600,7 @@ function viewPatientDetail(id) {
       ${HAS_PATEXT && p.address ? `<div class="stat"><span>العنوان</span><b>${esc(p.address)}</b></div>` : ""}
       ${HAS_PATEXT ? `<div class="stat"><span>أدوية بياخدها</span><b>${p.medications ? esc(p.medications) : "لا يوجد"}</b></div>` : ""}
       <div class="actions"><button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
-    </div>
-    <div class="ptabs">
-      <button class="${patientTab === "sessions" ? "active" : ""}" onclick="setPatientTab('sessions')">الجلسات</button>
-      <button class="${patientTab === "payments" ? "active" : ""}" onclick="setPatientTab('payments')">المدفوعات</button>
-      <button class="${patientTab === "followups" ? "active" : ""}" onclick="setPatientTab('followups')">المتابعات</button>
-      <button class="${patientTab === "teeth" ? "active" : ""}" onclick="setPatientTab('teeth')">الأسنان</button>
-    </div>
-    ${body}`;
+    </div>`;
 }
 function caseFormFor(patientId) {
   caseForm("");
@@ -2137,7 +2144,7 @@ function dentalChartHtml(pid) {
   const marked = DB.teeth.filter(t => t.patient_id === pid && t.condition);
   const byKey = {};
   marked.forEach(t => { byKey[t.condition] = (byKey[t.condition] || 0) + 1; });
-  return `${pageHead("اضغط على أي ضرس تغيّر حالته", "خريطة الأسنان", "")}
+  return `<div class="muted" style="margin-bottom:8px">اضغط على أي سِنة عشان تختار حالتها</div>
     ${MISSING.tooth_records ? '<div class="ok-note">جدول خريطة الأسنان لسه مااتعملش في قاعدة البيانات — شغّل <b>inventory-migration.sql</b> في Supabase.</div>' : ""}
     <div class="arch"><div class="arch-lbl">الفك العلوي</div>
       <div class="jawrow">${jawRow(pid, upperR.concat(upperL), true)}</div>
