@@ -655,6 +655,10 @@ function incomeBetween(start, end) {
     DB.opay.filter(x => inR(x.date)).reduce((s, x) => s + num(x.amount), 0) +
     DB.ortho.filter(o => inR(o.start_date)).reduce((s, o) => s + num(o.down_payment), 0);
 }
+function materialsPaidTotal() {
+  return (DB.movements || []).filter(m => m.direction === "in")
+    .reduce((s, m) => s + num(m.qty) * num(m.unit_cost), 0);
+}
 function materialsCostBetween(start, end) {
   return DB.movements.filter(m => m.direction === "out" && m.date >= start && m.date <= end)
     .reduce((s, m) => s + num(m.qty) * num(m.unit_cost), 0);
@@ -1034,12 +1038,6 @@ async function loadAll() {
   const next = EMPTY_DB();
   LOAD_DEFS.forEach((d, i) => { next[d[1]] = results[i] || []; });
   DB = next;
-  if (!MISSING.inventory_items) {
-    try {
-      const pr = await sb.from("inventory_items").select("expiry_date").limit(1);
-      if (pr.error) MISSING.expiry = true; else delete MISSING.expiry;
-    } catch (e) { /* تجاهل */ }
-  }
   isOffline = false;
   setOffline(false);
   photoUrls = {};
@@ -1740,25 +1738,15 @@ function catCard(c) {
     <div class="cv">${money(catValue(c.id))}</div>
   </div>`;
 }
-function expDateOf(i) { return i && i.expiry_date ? String(i.expiry_date).slice(0, 10) : ""; }
-function expSoon(i) {
-  const e = expDateOf(i);
-  if (!e) return false;
-  const days = (new Date(e + "T00:00:00") - new Date(todayISO() + "T00:00:00")) / 86400000;
-  return days <= 60;
-}
 function invStatus(i) {
   if (num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)) return { t: "ناقص", c: "due" };
-  if (expSoon(i)) return { t: "صلاحية قربت", c: "pre" };
   return { t: "تمام", c: "ok" };
 }
 function invRow(i) {
   const st = invStatus(i);
   const cat = (DB.categories || []).find(c => c.id === i.category_id);
-  const e = expDateOf(i);
   const meta = [cat ? esc(cat.name) : "من غير قسم", esc(i.unit || "علبة")].join(" · ")
-    + (num(i.min_qty) > 0 ? " · حد التنبيه " + fmtQty(i.min_qty) : "")
-    + (e ? " · صلاحية " + e.slice(5, 7) + "/" + e.slice(0, 4) : "");
+    + (num(i.min_qty) > 0 ? " · حد التنبيه " + fmtQty(i.min_qty) : "");
   return `<div class="card invrow ${st.c === "due" ? "low" : ""}">
     <div class="nm" onclick="openItem('${i.id}')"><b>${esc(i.name)}</b> <span class="chip ${st.c}">${st.t}</span>
       <div class="sub">${meta}</div></div>
@@ -1797,7 +1785,6 @@ function invSearch(v) { invQuery = v; const el = document.getElementById("inv-li
 function viewInventory() {
   const items = DB.items.filter(i => i.active !== false);
   const low = lowStockItems();
-  const exp = MISSING.expiry ? [] : items.filter(expSoon);
   const cats = invCats();
   const noCat = itemsOfCat(null);
   const notCounted = items.length && items.every(i => num(i.qty) === 0);
@@ -1805,25 +1792,16 @@ function viewInventory() {
   if (MISSING.inventory_items) {
     h += `<div class="ok-note">جداول المخزن لسه مااتعملتش في قاعدة البيانات. شغّل ملف <b>inventory-migration.sql</b> في Supabase مرة واحدة، وبعدها الصفحة دي هتشتغل.</div>`;
   }
-  if (!MISSING.inventory_items && MISSING.expiry) {
-    h += `<div class="ok-note">لتفعيل تنبيهات انتهاء الصلاحية، شغّل ملف <b>inventory-expiry-migration.sql</b> في Supabase مرة واحدة.</div>`;
-  }
   h += `<div class="invstats">
     <div class="card invstat"><b>${items.length}</b><span>صنف</span></div>
     <div class="card invstat ${low.length ? "bad" : ""}"><b>${low.length}</b><span>ناقص</span></div>
-    <div class="card invstat ${exp.length ? "warnb" : ""}"><b>${exp.length}</b><span>صلاحية قربت</span></div>
+    <div class="card invstat"><b>${money(materialsPaidTotal())}</b><span>مدفوعات الماتيريال</span></div>
   </div>`;
   if (low.length) {
     h += `<div class="alertcard" onclick="openShort()">
       <span class="d" style="background:var(--due)"></span>
       <span class="t">⚠ ${low.length} أصناف وصلت حد التنبيه: ${low.slice(0, 3).map(i => esc(i.name)).join(" · ")}</span>
       <span class="gold" style="font-size:13px">طلب مواد ›</span>
-    </div>`;
-  } else if (exp.length) {
-    h += `<div class="alertcard" onclick="invSetTab('items')">
-      <span class="d" style="background:var(--gold)"></span>
-      <span class="t">⏰ ${exp.length} صنف صلاحيته قربت تنتهي: ${exp.slice(0, 3).map(i => esc(i.name)).join(" · ")}</span>
-      <span class="gold" style="font-size:13px">›</span>
     </div>`;
   }
   if (items.length && !items.some(i => num(i.min_qty) > 0)) {
@@ -1956,7 +1934,6 @@ function viewItemDetail(id) {
       </div>
       <div class="stat" style="margin-top:8px"><span>القسم</span><b>${esc(cat ? cat.name : "من غير قسم")}</b></div>
       <div class="stat"><span>الوحدة</span><b>${esc(it.unit || "—")}</b></div>
-      ${it.expiry_date ? `<div class="stat"><span>الصلاحية</span><b>${fmtDateShort(it.expiry_date)}${expSoon(it) ? ' · <span class="warn">قربت تنتهي</span>' : ""}</b></div>` : ""}
       <div class="stat"><span>المورد</span><b>${esc(it.supplier || "—")}</b></div>
       <div class="stat"><span>تليفون المورد</span><b>${esc(it.supplier_phone || "—")}</b></div>
       ${num(it.order_qty) ? `<div class="stat"><span>في طلب المواد</span><b>${fmtQty(it.order_qty)} ${esc(it.unit || "")}</b></div>` : ""}
@@ -2549,8 +2526,6 @@ function itemForm(id, catId) {
     <input id="if-phone" type="tel" inputmode="tel" value="${it ? esc(it.supplier_phone || "") : ""}" placeholder="01xxxxxxxxx">
     <label class="f">الكمية المطلوبة في طلب المواد (اختياري)</label>
     <input id="if-order" type="number" inputmode="decimal" value="${it && num(it.order_qty) ? num(it.order_qty) : ""}" placeholder="سيبه فاضي لو مش محتاجه دلوقتي">
-    ${MISSING.expiry ? "" : `<label class="f">تاريخ انتهاء الصلاحية (اختياري)</label>
-    <input id="if-expiry" type="date" value="${it && it.expiry_date ? String(it.expiry_date).slice(0, 10) : ""}">`}
     <button class="fab gold" style="margin-top:16px" onclick="saveItem('${id || ""}')">حفظ الصنف</button>
     ${it ? `<div class="muted" style="text-align:center;margin-top:8px">تعديل الكمية هنا بيسجل الرقم زي ما هو. الأفضل تسجل وارد/صرف من صفحة الصنف.</div>` : ""}`);
 }
@@ -2568,7 +2543,6 @@ async function saveItem(id) {
     supplier: document.getElementById("if-supplier").value.trim(),
     supplier_phone: document.getElementById("if-phone").value.trim(),
     order_qty: num(document.getElementById("if-order").value),
-    ...(document.getElementById("if-expiry") ? { expiry_date: document.getElementById("if-expiry").value || null } : {}),
     active: true
   };
   const r = id ? await dbUpdate("inventory_items", id, row)
