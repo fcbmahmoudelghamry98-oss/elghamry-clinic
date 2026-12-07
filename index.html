@@ -296,33 +296,6 @@
   .alertcard { background: var(--gold-wash); border: 1px solid var(--gold-soft); border-radius: var(--r); padding: 13px 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .alertcard .t { font-size: 13.5px; font-weight: 800; color: var(--ink); }
   .alertcard .d { width: 10px; height: 10px; border-radius: 50%; background: var(--due); flex: 0 0 auto; }
-
-  /* ===== المخزن: شكل الصورة (كروت + فلاتر + صفوف) ===== */
-  .invstats { display: flex; gap: 8px; margin-top: 12px; }
-  .invstat { flex: 1; text-align: center; padding: 10px 4px; margin-bottom: 0; }
-  .invstat b { font-size: 20px; display: block; line-height: 1.15; }
-  .invstat span { font-size: 11px; color: var(--muted); font-weight: 800; }
-  .invstat.bad { border-color: #EBC5C0; }
-  .invstat.bad b { color: var(--due); }
-  .invstat.warnb { border-color: #EBD9A0; }
-  .invstat.warnb b { color: var(--gold-deep); }
-  #inv-q { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; font-family: inherit; font-size: 14px; }
-  .invchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
-  .invchip { border: 1px solid var(--line); background: #fff; border-radius: 20px; padding: 6px 13px; font-weight: 800; font-size: 12.5px; color: var(--ink-soft); font-family: inherit; }
-  .invchip.on { background: var(--gold); border-color: var(--gold); color: #fff; }
-  .invrow { display: flex; gap: 10px; align-items: center; }
-  .invrow.low { border-color: #EBC5C0; }
-  .invrow .nm { flex: 1; min-width: 0; }
-  .invrow .nm b { font-size: 15.5px; }
-  .invrow .nm .sub { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
-  .invrow .qbtns { display: flex; align-items: center; gap: 7px; }
-  .invrow .qbtns button { width: 34px; height: 34px; border-radius: 10px; border: none; background: var(--gold-wash); color: var(--gold-deep); font-size: 17px; font-weight: 800; line-height: 1; }
-  .invrow .qbtns button.goldb { background: var(--gold); color: #fff; }
-  .invrow .qbtns .qv { font-size: 16px; min-width: 22px; text-align: center; }
-  .invbtns { display: flex; gap: 8px; margin-top: 14px; }
-  .invbtns .btn { flex: 1; padding: 12px 0; font-size: 14px; text-align: center; }
-  .btn.dark { background: var(--charcoal); color: #F3EBDD; border: none; }
-  .btn.gold { background: var(--gold); color: #fff; border: none; }
   /* ===== المخزن: أقسام ونواقص ===== */
   .catlist { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
   .invcat { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 13px 14px; box-shadow: var(--shadow); }
@@ -331,6 +304,7 @@
   .invcat .cm { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: 3px; }
   .invcat .cm .warn { color: var(--due); font-weight: 800; }
   .invcat .cv { font-size: 12.5px; font-weight: 800; color: var(--gold-deep); margin-top: 7px; }
+  .catcount { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 14px; background: var(--gold-wash); color: var(--gold-deep); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
   .shline { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
   .shline:last-of-type { border-bottom: none; }
   .shline .shn { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
@@ -503,9 +477,6 @@ let openItemId = null;
 let invCatId = null;
 let invShort = false;
 let invStock = false;
-let invTab = "items";
-let invChip = "all";
-let invQuery = "";
 let totalsMode = "daily";
 let totalsDate = todayISO();
 let totalsMonth = firstOfMonth(new Date());
@@ -540,7 +511,7 @@ function fmtDate(iso) { return arDate(iso, { weekday: "long", day: "numeric", mo
 function fmtDateShort(iso) { return arDate(iso, { day: "numeric", month: "long" }); }
 function fmtDateNum(iso) { return arDate(iso, { day: "numeric", month: "numeric", year: "numeric" }); }
 function monthName(d) { return d.toLocaleDateString(AR, { month: "long" }); }
-function money(n) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج"; }
+function money(n) { if (n === null || n === undefined || n === "") return "—"; return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج"; }
 function num(v) { const n = parseFloat(v); return isNaN(n) ? 0 : n; }
 function fmtQty(n) { return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
 function patientById(id) { return DB.patients.find(p => p.id === id) || { name: "—", phone: "", age: null }; }
@@ -654,10 +625,6 @@ function incomeBetween(start, end) {
   return DB.cases.filter(c => inR(c.date)).reduce((s, c) => s + num(c.paid), 0) +
     DB.opay.filter(x => inR(x.date)).reduce((s, x) => s + num(x.amount), 0) +
     DB.ortho.filter(o => inR(o.start_date)).reduce((s, o) => s + num(o.down_payment), 0);
-}
-function materialsPaidTotal() {
-  return (DB.movements || []).filter(m => m.direction === "in")
-    .reduce((s, m) => s + num(m.qty) * num(m.unit_cost), 0);
 }
 function materialsCostBetween(start, end) {
   return DB.movements.filter(m => m.direction === "out" && m.date >= start && m.date <= end)
@@ -1007,7 +974,7 @@ async function doLogout() {
 /* ============ تحميل البيانات ============ */
 const LOAD_DEFS = [
   ["patients", "patients", "created_at", false],
-  ["cases", "cases", "date", false],
+  ["cases", "cases", "date", false, "id,patient_id,date,procedure,kind,created_at"],
   ["case_photos", "photos", "created_at", true],
   ["expenses", "expenses", "date", false],
   ["appointments", "appointments", "date", true],
@@ -1020,8 +987,8 @@ const LOAD_DEFS = [
   ["inventory_movements", "movements", "date", false],
   ["tooth_records", "teeth", "tooth", true]
 ];
-async function fetchTable(table, orderCol, asc) {
-  let q = sb.from(table).select("*");
+async function fetchTable(table, orderCol, asc, cols) {
+  let q = sb.from(table).select(cols || "*");
   if (orderCol) q = q.order(orderCol, { ascending: asc });
   const { data, error } = await q;
   if (error) {
@@ -1034,10 +1001,25 @@ async function fetchTable(table, orderCol, asc) {
 }
 async function loadAll() {
   if (!sb) return;
-  const results = await Promise.all(LOAD_DEFS.map(d => fetchTable(d[0], d[2], d[3])));
+  const results = await Promise.all(LOAD_DEFS.map(d => fetchTable(d[0], d[2], d[3], d[4])));
   const next = EMPTY_DB();
   LOAD_DEFS.forEach((d, i) => { next[d[1]] = results[i] || []; });
   DB = next;
+  if (isDoctor()) {
+    try {
+      let rows = null;
+      const v = await sb.from("cases_money").select("*");
+      if (!v.error) rows = v.data || [];
+      else {
+        const f = await sb.from("cases").select("id,account,paid");
+        if (!f.error) rows = f.data || [];
+      }
+      (rows || []).forEach(m => {
+        const c = DB.cases.find(x => x.id === m.id);
+        if (c) { c.account = m.account; c.paid = m.paid; }
+      });
+    } catch (e) { }
+  }
   isOffline = false;
   setOffline(false);
   photoUrls = {};
@@ -1090,7 +1072,7 @@ function buildNav() {
 }
 function go(tab) {
   currentTab = tab; openPatientId = null; openOrthoId = null; openItemId = null;
-  invCatId = null; invShort = false; invStock = false; invTab = "items"; invChip = "all"; invQuery = "";
+  invCatId = null; invShort = false; invStock = false;
   if (tab !== "cases") monthOpen = false;
   render();
 }
@@ -1474,13 +1456,13 @@ function viewPatientDetail(id) {
       `<button class="backbtn" onclick="go('patients')">›</button>`)}
     <div class="muted" style="margin-top:-6px;padding:0 2px 10px">${esc(p.phone || "من غير تليفون")}${p.age != null ? " · سنة " + p.age : ""}</div>
     <div class="card">
-      <div class="sum3">
+      ${isDoctor() ? `<div class="sum3">
         <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(t.total)}</div></div>
         <div><div class="lbl">مدفوع</div><div class="val green">${money(t.paid)}</div></div>
         <div><div class="lbl">متبقي</div><div class="val red">${money(t.rem)}</div></div>
       </div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="muted" style="text-align:left;margin-top:6px">اتدفع ${pct}% من قيمة العلاج${t.hasOrtho ? " · التقويم ليه حسابه لوحده" : ""}</div>
+      <div class="muted" style="text-align:left;margin-top:6px">اتدفع ${pct}% من قيمة العلاج${t.hasOrtho ? " · التقويم ليه حسابه لوحده" : ""}</div>` : ""}
       <div class="actions"><button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
     </div>
     <div class="ptabs">
@@ -1738,118 +1720,72 @@ function catCard(c) {
     <div class="cv">${money(catValue(c.id))}</div>
   </div>`;
 }
-function invStatus(i) {
-  if (num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)) return { t: "ناقص", c: "due" };
-  return { t: "تمام", c: "ok" };
-}
-function invRow(i) {
-  const st = invStatus(i);
-  const cat = (DB.categories || []).find(c => c.id === i.category_id);
-  const meta = [cat ? esc(cat.name) : "من غير قسم", esc(i.unit || "علبة")].join(" · ")
-    + (num(i.min_qty) > 0 ? " · حد التنبيه " + fmtQty(i.min_qty) : "");
-  return `<div class="card invrow ${st.c === "due" ? "low" : ""}">
-    <div class="nm" onclick="openItem('${i.id}')"><b>${esc(i.name)}</b> <span class="chip ${st.c}">${st.t}</span>
-      <div class="sub">${meta}</div></div>
-    <div class="qbtns">
-      <button onclick="moveForm('out','${i.id}')" aria-label="صرف">−</button>
-      <b class="qv" ${st.c === "due" ? 'style="color:var(--due)"' : ""}>${fmtQty(i.qty)}</b>
-      <button class="goldb" onclick="moveForm('in','${i.id}')" aria-label="وارد">+</button>
-    </div>
-  </div>`;
-}
-function invListHtml() {
-  if (invTab === "moves") {
-    const mv = (DB.movements || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
-    if (!mv.length) return '<div class="card muted">مفيش حركات مسجلة لسه.</div>';
-    return `<div class="card">${mv.slice(0, 80).map(m => {
-      const it = itemsById(m.item_id);
-      return `<div class="movrow">
-        <span class="muted">${fmtDateShort(m.date)}</span>
-        <span>${esc(it.name)}${m.note ? " · " + esc(m.note) : ""}</span>
-        <span class="${m.direction === "in" ? "in" : "out"}">${m.direction === "in" ? "+" : "−"}${fmtQty(m.qty)}</span>
-        <span class="muted">${money(num(m.qty) * num(m.unit_cost))}</span>
-      </div>`;
-    }).join("")}</div>`;
-  }
-  let list = (DB.items || []).filter(i => i.active !== false);
-  if (invChip === "none") list = list.filter(i => !i.category_id);
-  else if (invChip !== "all") list = list.filter(i => i.category_id === invChip);
-  if (invQuery) { const q = invQuery.trim(); list = list.filter(i => String(i.name || "").includes(q)); }
-  list = list.slice().sort(byLowThenName);
-  if (!list.length) return '<div class="card muted">مفيش أصناف مطابقة.</div>';
-  return list.map(invRow).join("");
-}
-function invSetChip(id) { invChip = id; render(); }
-function invSetTab(t) { invTab = t; render(); }
-function invSearch(v) { invQuery = v; const el = document.getElementById("inv-list"); if (el) el.innerHTML = invListHtml(); }
 function viewInventory() {
   const items = DB.items.filter(i => i.active !== false);
   const low = lowStockItems();
-  const cats = invCats().filter(c => itemsOfCat(c.id).length);
+  const monthStart = isoOf(firstOfMonth(new Date()));
+  const matMonth = materialsCostBetween(monthStart, todayISO());
+  const lastMove = (DB.movements || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const cats = invCats();
   const noCat = itemsOfCat(null);
-  const notCounted = items.length && items.every(i => num(i.qty) === 0);
-  let h = pageHead("مواد ومستهلكات العيادة", "المخزن", avatar(shortDocName() || "د", true));
+  let h = pageHead(lastMove ? "آخر حركة " + fmtDateShort(lastMove.date) : "المخزن والمواد", "المخزن", avatar(shortDocName() || "د", true));
   if (MISSING.inventory_items) {
     h += `<div class="ok-note">جداول المخزن لسه مااتعملتش في قاعدة البيانات. شغّل ملف <b>inventory-migration.sql</b> في Supabase مرة واحدة، وبعدها الصفحة دي هتشتغل.</div>`;
   }
-  h += `<div class="invstats">
-    <div class="card invstat"><b>${items.length}</b><span>صنف</span></div>
-    <div class="card invstat ${low.length ? "bad" : ""}"><b>${low.length}</b><span>ناقص</span></div>
-    <div class="card invstat"><b>${money(materialsPaidTotal())}</b><span>مدفوعات الماتيريال</span></div>
+  h += `<div class="card darkcard">
+    <div class="muted">قيمة المخزون</div>
+    <div class="big">${money(stockValue())}</div>
+    <div class="cols">
+      <div><div class="lbl">أصناف</div><b>${items.length}</b></div>
+      <div><div class="lbl">تحت الحد</div><b style="color:${low.length ? "#E88A7E" : "var(--gold-soft)"}">${low.length}</b></div>
+      <div><div class="lbl">مصروف مواد الشهر</div><b>${money(matMonth)}</b></div>
+    </div>
   </div>`;
-  if (low.length) {
-    h += `<div class="alertcard" onclick="openShort()">
-      <span class="d" style="background:var(--due)"></span>
-      <span class="t">⚠ ${low.length} أصناف وصلت حد التنبيه: ${low.slice(0, 3).map(i => esc(i.name)).join(" · ")}</span>
-      <span class="gold" style="font-size:13px">طلب مواد ›</span>
+  h += `<h2 class="sec"><span>التصنيفات</span><span class="acts">
+      <button class="linkbtn" onclick="moveForm('in')">+ تسجيل وارد</button>
+      <button class="linkbtn" onclick="moveForm('out')">صرف مواد</button>
+    </span></h2>`;
+  const catCard = (cid, nm) => {
+    const its = cid === null ? itemsOfCat(null) : itemsOfCat(cid);
+    const lowN = its.filter(i => num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)).length;
+    return `<div class="card" style="cursor:pointer" onclick="openCat('${cid === null ? "nocat" : cid}')">
+      <div class="srow" style="align-items:center">
+        <div class="catcount">${its.length}</div>
+        <div class="grow">
+          <b style="font-size:16px">${esc(nm)}</b>
+          <div class="muted">${its.length ? its.length + " صنف" : "مفيش أصناف لسه"}${lowN ? " · " + lowN + " تحت الحد" : ""}</div>
+        </div>
+        <div style="text-align:left">
+          ${lowN ? `<span class="chip due">تحت الحد</span>` : ""}
+          <div class="chev" style="font-size:18px;color:var(--muted);margin-top:4px">‹</div>
+        </div>
+      </div>
     </div>`;
-  }
-  if (items.length && !items.some(i => num(i.min_qty) > 0)) {
-    h += `<div class="card" style="font-size:12.5px;color:var(--ink-soft);margin-top:10px">لسه محددتش الحد الأدنى لأي صنف. افتح الصنف وحط الحد الأدنى، وأول ما الكمية توصله هيظهر هنا وفي نواقص.</div>`;
-  }
-  if (notCounted) {
-    h += `<div class="card" onclick="openStocktake()" style="border-color:var(--gold-soft);background:var(--gold-wash);margin-top:10px">
-      <div class="row"><b>ابدأ جرد المخزن</b><span class="gold">›</span></div>
-      <div class="muted" style="margin-top:4px">الأصناف متسجلة بأسمائها بس. اكتب الكميات اللي عندك فعلاً مرة واحدة.</div>
-    </div>`;
-  }
-  h += `<div class="row" style="margin:12px 2px 0"><span class="muted" style="font-size:12px;font-weight:800">الأقسام: ${cats.length}</span><span class="acts">
-      <button class="linkbtn" onclick="catForm()">+ قسم</button>
-      <button class="linkbtn" onclick="catPicker()">تعديل قسم</button>
-      ${items.length ? '<button class="linkbtn" onclick="openStocktake()">جرد</button>' : ""}
-    </span></div>`;
-  h += `<input id="inv-q" placeholder="دوّر على صنف…" value="${esc(invQuery)}" oninput="invSearch(this.value)">`;
-  h += `<div class="invchips">
-    <button class="invchip ${invChip === "all" ? "on" : ""}" onclick="invSetChip('all')">الكل</button>
-    ${cats.map(c => `<button class="invchip ${invChip === c.id ? "on" : ""}" onclick="invSetChip('${c.id}')">${esc(c.name)}</button>`).join("")}
-    ${noCat.length ? `<button class="invchip ${invChip === "none" ? "on" : ""}" onclick="invSetChip('none')">من غير قسم</button>` : ""}
-  </div>`;
-  h += `<div class="ptabs">
-    <button class="${invTab === "items" ? "active" : ""}" onclick="invSetTab('items')">الأصناف</button>
-    <button class="${invTab === "moves" ? "active" : ""}" onclick="invSetTab('moves')">الحركات</button>
-  </div>`;
-  h += `<div id="inv-list">${invListHtml()}</div>`;
-  h += `<div class="invbtns">
-    <button class="btn gold" onclick="itemForm()">+ صنف جديد</button>
-    <button class="btn dark" onclick="moveForm('in')">+ تسجيل شراء</button>
-  </div>`;
+  };
+  h += cats.length ? cats.map(c => catCard(c.id, c.name)).join("") : "";
+  if (noCat.length) h += catCard(null, "من غير قسم");
+  if (!cats.length && !noCat.length) h += '<div class="card muted">مفيش تصنيفات لسه. ابدأ بـ «+ قسم جديد».</div>';
+  h += `<button class="fab gold" onclick="catForm()">+ قسم جديد</button>`;
   return h;
 }
 function openCat(id) { invCatId = id; invShort = false; invStock = false; openItemId = null; render(); }
 function openShort() { invShort = true; invCatId = null; invStock = false; openItemId = null; render(); }
 function openStocktake() { invStock = true; invShort = false; invCatId = null; openItemId = null; render(); }
 function viewCategory(cid) {
-  const c = DB.categories.find(x => x.id === cid);
-  if (!c) return '<div class="card muted">القسم مش موجود</div>';
-  const its = itemsOfCat(cid).slice().sort(byLowThenName);
+  const isNo = cid === "nocat";
+  const c = isNo ? null : DB.categories.find(x => x.id === cid);
+  if (!c && !isNo) return '<div class="card muted">القسم مش موجود</div>';
+  const its = (isNo ? itemsOfCat(null) : itemsOfCat(cid)).slice().sort(byLowThenName);
   const lowN = its.filter(i => num(i.min_qty) > 0 && num(i.qty) <= num(i.min_qty)).length;
+  const nm = isNo ? "من غير قسم" : c.name;
+  const val = isNo ? its.reduce((s2, i) => s2 + num(i.qty) * num(i.unit_cost), 0) : catValue(cid);
   let h = `<button class="btn ghost small" onclick="go('inventory')">› رجوع للمخزن</button>`;
   h += `<div class="pagehead" style="padding-top:14px">
-    <div><div class="kicker">${its.length} صنف${lowN ? " · " + lowN + " ناقص" : ""} · ${money(catValue(cid))}</div><h2>${esc(c.name)}</h2></div>
-    <div class="side"><button class="backbtn" onclick="catForm('${c.id}')" aria-label="تعديل القسم">✎</button></div>
+    <div><div class="kicker">${its.length} صنف${lowN ? " · " + lowN + " ناقص" : ""} · ${money(val)}</div><h2>${esc(nm)}</h2></div>
+    <div class="side">${isNo ? "" : `<button class="backbtn" onclick="catForm('${c.id}')" aria-label="تعديل القسم">✎</button>`}</div>
   </div>`;
   h += its.length ? its.map(itemRow).join("") : '<div class="card muted">مفيش أصناف في القسم ده لسه.</div>';
-  h += `<button class="fab gold" onclick="itemForm('', '${c.id}')">+ صنف في القسم ده</button>`;
+  h += isNo ? "" : `<button class="fab gold" onclick="itemForm('', '${c.id}')">+ صنف في القسم ده</button>`;
   return h;
 }
 function orderGroups() {
@@ -2078,11 +2014,11 @@ function caseForm(id) {
       ${PROC_CHIPS.map(p => `<button type="button" class="${procVal === p ? "on" : ""}" onclick="setProc('${p}')">${p}</button>`).join("")}
     </div>
     <input id="cf-proc" placeholder="أو اكتب الإجراء بنفسك" value="${esc(procVal)}" style="margin-top:8px">
-    <div class="grid3" style="margin-top:12px">
+    ${isDoctor() ? `<div class="grid3" style="margin-top:12px">
       <div><label class="f">السعر</label><div class="bigfield"><input id="cf-account" type="number" inputmode="decimal" value="${c ? num(c.account) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المدفوع</label><div class="bigfield goldline"><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المتبقي</label><div class="bigfield"><div class="v red" id="cf-rem">${c ? money(caseRemaining(c)) : money(0)}</div></div></div>
-    </div>
+    </div>` : ""}
     <h2 class="sec" style="margin-top:16px"><span>المواد المستخدمة</span>
       <button class="linkbtn" type="button" onclick="addMatRow()">+ أضف مادة</button></h2>
     <div class="card" id="cf-mats">
@@ -2094,10 +2030,10 @@ function caseForm(id) {
         </div>`).join("") : '<div class="muted" id="cf-nomat">مفيش مواد متسجلة على الجلسة دي</div>'}
     </div>
     <div class="card darkcard" style="margin-top:12px">
-      <div class="cols" style="border-top:none;margin-top:0;padding-top:0">
+      ${isDoctor() ? `<div class="cols" style="border-top:none;margin-top:0;padding-top:0">
         <div><div class="lbl">تكلفة المواد</div><b id="cf-matcost">${money(matTotal)}</b></div>
         <div><div class="lbl">صافي الجلسة</div><b id="cf-net" style="font-size:19px">${money(num(c ? c.account : 0) - matTotal)}</b></div>
-      </div>
+      </div>` : ""}
       <div class="toggle" style="margin-top:14px;border-top:1px solid var(--charcoal-line);padding-top:12px">
         <div>
           <div style="font-weight:800;font-size:14px">متابعة للمريض</div>
@@ -2166,10 +2102,15 @@ async function saveCase(id) {
     patient_id: pid,
     date: document.getElementById("cf-date").value || selDate,
     procedure: document.getElementById("cf-proc").value.trim(),
-    account: num(document.getElementById("cf-account").value),
-    paid: num(document.getElementById("cf-paid").value),
     kind: document.getElementById("cf-kind").value
   };
+  if (isDoctor()) {
+    row.account = num(document.getElementById("cf-account").value);
+    row.paid = num(document.getElementById("cf-paid").value);
+  } else if (!id) {
+    row.account = 0;
+    row.paid = 0;
+  }
   let caseId = id;
   if (id) {
     const r = await dbUpdate("cases", id, row);
@@ -2493,27 +2434,13 @@ async function saveCat(id) {
   closeModal();
   await refresh();
 }
-function delCat(id) {
-  const n = itemsOfCat(id).length;
-  openModal(`${modalHead("حذف القسم")}
-    <p style="margin:10px 0 14px">حذف القسم نهائياً؟${n ? " الأصناف اللي جواه (" + n + ") هتفضل موجودة من غير قسم." : ""}</p>
-    <div style="display:flex;gap:8px">
-      <button class="btn danger" style="flex:1" onclick="doDelCat('${id}')">حذف نهائي</button>
-      <button class="btn ghost" style="flex:1" onclick="closeModal()">إلغاء</button>
-    </div>`);
-}
-async function doDelCat(id) {
+async function delCat(id) {
+  if (!confirm("حذف القسم؟ الأصناف اللي جواه هتفضل موجودة من غير قسم.")) return;
   const r = await dbDelete("inventory_categories", id);
   if (!r.ok) { alert("حصلت مشكلة في حذف القسم"); return; }
   closeModal();
   invCatId = null;
-  if (invChip === id) invChip = "all";
   await refresh();
-}
-function catPicker() {
-  const cats = invCats();
-  openModal(`${modalHead("تعديل الأقسام")}
-    ${cats.length ? cats.map(c => `<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>${esc(c.name)} <span class="muted">(${itemsOfCat(c.id).length} صنف)</span></span><button class="btn ghost small" onclick="catForm('${c.id}')">تعديل</button></div>`).join("") : '<p class="muted">مفيش أقسام.</p>'}`);
 }
 function itemForm(id, catId) {
   const it = id ? DB.items.find(x => x.id === id) : null;
