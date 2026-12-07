@@ -1190,6 +1190,11 @@ function fillPatientQuick(prefix) {
   if (qn) qn.value = p.name || "";
   if (nb && nb.classList.contains("hidden")) { nb.classList.remove("hidden"); if (sw) sw.classList.add("on"); }
 }
+function findPatientByName(name) {
+  const n = normTxt(name).replace(/\s+/g, " ").trim();
+  if (!n) return null;
+  return DB.patients.find(p => normTxt(p.name).replace(/\s+/g, " ").trim() === n) || null;
+}
 async function resolvePatient(prefix) {
   const sel = document.getElementById(prefix + "-patient");
   if (sel && sel.value) {
@@ -1209,6 +1214,8 @@ async function resolvePatient(prefix) {
   }
   const name = (document.getElementById(prefix + "-qname") || {}).value || "";
   if (!name.trim()) { alert("اختر مريضاً أو اكتب اسم مريض جديد"); return null; }
+  const dup = findPatientByName(name);
+  if (dup) { alert("المريض ده مسجل قبل كده بنفس الاسم — هستخدم ملفه الموجود"); return dup.id; }
   const phone = (document.getElementById(prefix + "-qphone") || {}).value || "";
   const age = (document.getElementById(prefix + "-qage") || {}).value || "";
   const row = {
@@ -2357,6 +2364,10 @@ function patientForm(id) {
 async function savePatient(id) {
   const name = document.getElementById("pf-name").value.trim();
   if (!name) { alert("اكتب اسم المريض"); return; }
+  if (!id) {
+    const dup = findPatientByName(name);
+    if (dup) { alert("فيه مريض مسجل بنفس الاسم ده — مش هيتعمل ملف تاني"); closeModal(); openPatient(dup.id); return; }
+  }
   const row = {
     name,
     phone: document.getElementById("pf-phone").value.trim(),
