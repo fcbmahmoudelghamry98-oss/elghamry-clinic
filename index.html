@@ -2488,6 +2488,7 @@ function cfPatientInfo() {
   </div>`;
 }
 function cfFollowAutofill() {
+  window._cfCarry = null;
   const kindEl = document.getElementById("cf-kind");
   const sel = document.getElementById("cf-patient");
   const proc = document.getElementById("cf-proc");
@@ -2509,6 +2510,13 @@ function cfFollowAutofill() {
   proc.value = t;
   const other = document.getElementById("cf-proc-other");
   if (other) other.classList.add("hidden");
+  const accEl = document.getElementById("cf-account");
+  const tt = patientTotals(pid);
+  if (accEl && !num(accEl.value) && tt.total > 0) {
+    accEl.value = tt.total;
+    window._cfCarry = { total: tt.total, remBase: tt.rem };
+    updateCaseNet();
+  }
 }
 function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); }
 function cfProcChange() {
@@ -2524,7 +2532,10 @@ function updateCaseNet() {
   const acc = num((document.getElementById("cf-account") || {}).value);
   const paid = num((document.getElementById("cf-paid") || {}).value);
   const remEl = document.getElementById("cf-rem");
-  if (remEl) remEl.textContent = money(acc - paid);
+  if (remEl) {
+    const carry = window._cfCarry;
+    remEl.textContent = (carry && acc === carry.total) ? money(Math.max(0, carry.remBase - paid)) : money(acc - paid);
+  }
 }
 async function saveCase(id) {
   const pid = await resolvePatient("cf");
@@ -2542,6 +2553,8 @@ async function saveCase(id) {
   if (accEl && paidEl) {
     row.account = num(accEl.value);
     row.paid = num(paidEl.value);
+    const carry = window._cfCarry;
+    if (!id && row.kind === "followup" && carry && row.account === carry.total) row.account = 0;
   } else if (!id) {
     row.account = 0;
     row.paid = 0;
