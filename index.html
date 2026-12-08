@@ -1095,14 +1095,14 @@ async function loadAll() {
   try { const { error } = await sb.from("patients").select("address").limit(1); HAS_PATEXT = !error; } catch (e) { HAS_PATEXT = false; }
   {
     try {
-      let rows = null;
+      let rows = [];
       const v = await sb.from("cases_money").select("*");
-      if (!v.error) rows = v.data || [];
-      else {
+      if (!v.error && v.data) rows = v.data;
+      if (!rows.length) {
         const f = await sb.from("cases").select("id,account,paid");
-        if (!f.error) rows = f.data || [];
+        if (!f.error && f.data) rows = f.data;
       }
-      (rows || []).forEach(m => {
+      rows.forEach(m => {
         const c = DB.cases.find(x => x.id === m.id);
         if (c) { c.account = m.account; c.paid = m.paid; }
       });
