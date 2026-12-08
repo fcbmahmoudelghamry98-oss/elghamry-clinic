@@ -1243,6 +1243,7 @@ function pickPatient(prefix, id) {
   document.getElementById(prefix + "-psearch").value = p.name;
   document.getElementById(prefix + "-presults").innerHTML = "";
   if (prefix === "cf") { cfPatientInfo(); cfFollowAutofill(); }
+  else if (prefix === "af") { fillPatientQuick(prefix); apptPatientInfo(); }
   else fillPatientQuick(prefix);
 }
 function quickPatientFields(prefix) {
@@ -2362,6 +2363,7 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
   openModal(`${modalHead(a ? "تعديل معاد" : "حجز / متابعة جديدة")}
     <label class="f">المريض</label>
     ${patientPicker("af", a ? a.patient_id : (presetPatient || ""))}
+    <div id="af-pinfo"></div>
     ${quickPatientFields("af")}
     <div class="grid2">
       <div><label class="f">اليوم</label><input id="af-date" type="date" value="${a ? a.date : (presetDate || selDate)}"></div>
@@ -2374,6 +2376,25 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
     </select>
     <button class="fab gold" style="margin-top:18px" onclick="saveAppt('${id || ""}')">حفظ</button>`);
   fillPatientQuick("af");
+  apptPatientInfo();
+}
+function apptPatientInfo() {
+  const box = document.getElementById("af-pinfo");
+  if (!box) return;
+  const sel = document.getElementById("af-patient");
+  const pid = sel ? sel.value : "";
+  if (!pid) { box.innerHTML = ""; return; }
+  const p = patientById(pid);
+  if (!p) { box.innerHTML = ""; return; }
+  const t = patientTotals(pid);
+  const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const last = cs[0];
+  box.innerHTML = `<div class="card" style="margin-top:10px;background:var(--gold-wash);border-color:var(--gold-soft)">
+    <div class="stat" style="border-top:none;padding-top:0"><span>آخر زيارة</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDate(last.date) : "أول مرة"}</b></div>
+    <div class="stat"><span>إجمالي العلاج</span><b>${money(t.total)}</b></div>
+    <div class="stat"><span>دفعت</span><b style="color:var(--ok)">${money(t.paid)}</b></div>
+    <div class="stat"><span>باقي عليها</span><b style="color:var(--due)">${money(t.rem)}</b></div>
+  </div>`;
 }
 async function saveAppt(id) {
   const pid = await resolvePatient("af");
