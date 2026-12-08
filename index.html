@@ -1436,12 +1436,15 @@ function apptCard(a) {
       : '<span class="badge" style="background:#EFEBE2;color:#6E6857">جاي</span>');
   const kind = a.kind === "booking" ? '<span class="badge">حجز جديد</span>' : '<span class="badge follow">متابعة</span>';
   const sub = [last ? esc(last.procedure || "جلسة") : "", p.phone ? esc(p.phone) : ""].filter(Boolean).join(" · ");
+  const tpA = timeParts(a.time);
+  const when = "📅 " + fmtDate(a.date) + (a.time ? " · الساعة " + tpA.hh + (tpA.ap ? " " + tpA.ap : "") : "");
   return `<div class="card appt-card ${a.kind === "followup" ? "followup" : ""} ${a.done ? "done" : ""}">
     <div class="srow">
       <div class="grow">
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <b style="font-size:16.5px">${esc(p.name)}</b>${kind}${status}
         </div>
+        <div style="margin-top:3px;font-weight:700;font-size:13px">${when}</div>
         <div class="muted" style="margin-top:3px">${sub || "من غير تليفون"}</div>
       </div>
       <div class="amt">
