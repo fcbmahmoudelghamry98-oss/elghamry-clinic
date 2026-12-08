@@ -1712,6 +1712,7 @@ function viewPatientDetail(id) {
       ${p.phone ? `<a class="iconbtn" href="tel:+${waNumber(p.phone)}" aria-label="اتصال">📞</a><a class="iconbtn wa" href="https://wa.me/${waNumber(p.phone)}" target="_blank" aria-label="واتساب">${WA_SVG}</a>` : ""}
     </div>
     ${HAS_PATEXT ? (p.medications ? `<div class="alertstrip"><span>⚠ أدوية وحالات مهمة: ${esc(p.medications)}</span><button class="alertedit" onclick="patientForm('${p.id}')">تعديل</button></div>` : `<div class="alertstrip ok"><span>✓ المريض لا يأخذ أدوية</span><button class="alertedit" onclick="patientForm('${p.id}')">تعديل</button></div>`) : ""}
+    ${orthoBannerHtml(p)}
     <div class="ptabs">
       <button class="${patientTab === "teeth" ? "active" : ""}" onclick="setPatientTab('teeth')">الأسنان</button>
       <button class="${patientTab === "sessions" ? "active" : ""}" onclick="setPatientTab('sessions')">الجلسات والمتابعات</button>
@@ -2512,6 +2513,12 @@ function orthoStripHtml(pid) {
   if (!os.length) return "";
   const o = os[0];
   return `<div style="background:#E4EEE1;border:1px solid #BFD3B8;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px"><b style="color:#3E6B34">تقويم</b> · إجمالي ${money(o.total_price)} · دفع ${money(orthoPaid(o))} · <b style="color:var(--due)">باقي ${money(orthoRemaining(o))}</b></div>`;
+}
+function orthoBannerHtml(p) {
+  const os = DB.ortho.filter(o => o.patient_id === p.id).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+  if (!os.length) return "";
+  const o = os[0];
+  return `<div onclick="openOrtho('${o.id}')" style="cursor:pointer;background:#E4EEE1;border:1px solid #BFD3B8;border-radius:12px;padding:10px 12px;margin-top:10px"><b style="color:#3E6B34">تقويم</b> · إجمالي ${money(o.total_price)} · دفع ${money(orthoPaid(o))} · <b style="color:var(--due)">باقي ${money(orthoRemaining(o))}</b><div class="muted" style="margin-top:2px">دوس هنا لعرض ملف التقويم والصور</div></div>`;
 }
 function cfPatientInfo() {
   const box = document.getElementById("cf-pinfo");
