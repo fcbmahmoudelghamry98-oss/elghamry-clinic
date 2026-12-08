@@ -496,6 +496,7 @@ let invShort = false;
 let invStock = false;
 let invCart = false;
 let HAS_LOW = false;
+let HAS_CART = false;
 let HAS_PATEXT = false;
 let totalsMode = "daily";
 let totalsDate = todayISO();
@@ -1090,6 +1091,7 @@ async function loadAll() {
   LOAD_DEFS.forEach((d, i) => { next[d[1]] = results[i] || []; });
   DB = next;
   try { const { error } = await sb.from("inventory_items").select("is_low").limit(1); HAS_LOW = !error; } catch (e) { HAS_LOW = false; }
+  try { const { error } = await sb.from("inventory_items").select("cart_qty").limit(1); HAS_CART = !error; } catch (e) { HAS_CART = false; }
   try { const { error } = await sb.from("patients").select("address").limit(1); HAS_PATEXT = !error; } catch (e) { HAS_PATEXT = false; }
   {
     try {
@@ -1163,6 +1165,7 @@ function go(tab) {
   render();
 }
 function render() {
+  syncCartFromDB();
   document.querySelectorAll("#bottom-nav button").forEach(b =>
     b.classList.toggle("active", b.dataset.tab === currentTab));
   const main = document.getElementById("main");
@@ -2015,10 +2018,13 @@ function waHref(sup, phone, arr) {
   return "https://wa.me/" + num2 + "?text=" + encodeURIComponent(orderText(sup, arr));
 }
 const SUPPLIER_WA = "201111277794";
-const CART_KEY = "inv_cart_v1";
 let cartMap = {};
-try { cartMap = JSON.parse(localStorage.getItem(CART_KEY) || "{}") || {}; } catch (e) { cartMap = {}; }
-function saveCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(cartMap)); } catch (e) {} }
+function syncCartFromDB() {
+  const m = {};
+  (DB.items || []).forEach(i => { const q = num(i.cart_qty); if (q > 0 && i.active !== false) m[i.id] = q; });
+  cartMap = m;
+}
+function saveCart() { syncCartFromDB(); }
 function cartCount() { return Object.keys(cartMap).filter(id => { const it = DB.items.find(i => i.id === id); return it && it.active !== false; }).length; }
 let toastTimer = null;
 function showToast(msg) {
@@ -2029,16 +2035,33 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
 }
-function addToCart(id) {
-  const isNew = !cartMap[id];
-  if (isNew) { const it = DB.items.find(i => i.id === id); cartMap[id] = Math.max(1, num(it ? it.order_qty : 0) || 1); }
-  saveCart(); render();
-  showToast(isNew ? "تمت الإضافة لسلة الطلبات ✓" : "الصنف موجود في سلة الطلبات أصلاً");
+async function setCartQty(id, q) {
+  const r = await dbUpdate("inventory_items", id, { cart_qty: q > 0 ? q : null });
+  if (!r.ok) { alert(saveErrText(r)); return false; }
+  syncCartFromDB();
+  return true;
 }
-function cartSetQty(id, q) { q = num(q); if (q <= 0) delete cartMap[id]; else cartMap[id] = q; saveCart(); render(); }
-function cartRemove(id) { delete cartMap[id]; saveCart(); render(); }
-function addLowToCart() { let added = 0; lowStockItems().forEach(i => { if (!cartMap[i.id]) { cartMap[i.id] = Math.max(1, num(i.order_qty) || 1); added++; } }); saveCart(); render(); if (added) showToast("تمت إضافة " + added + " صنف لسلة الطلبات ✓"); }
-function clearCart() { cartMap = {}; saveCart(); render(); }
+async function addToCart(id) {
+  if (!HAS_CART) { alert("سلة الطلبات المشتركة محتاجة تشغيل سطر تحديث قاعدة البيانات الأول في Supabase."); return; }
+  const isNew = !cartMap[id];
+  if (!isNew) { showToast("الصنف موجود في سلة الطلبات أصلاً"); return; }
+  const it = DB.items.find(i => i.id === id);
+  if (await setCartQty(id, Math.max(1, num(it ? it.order_qty : 0) || 1))) { render(); showToast("تمت الإضافة لسلة الطلبات ✓"); }
+}
+async function cartSetQty(id, q) { if (await setCartQty(id, num(q))) render(); }
+async function cartRemove(id) { if (await setCartQty(id, 0)) render(); }
+async function addLowToCart() {
+  let added = 0;
+  for (const i of lowStockItems()) {
+    if (!cartMap[i.id]) { const r = await dbUpdate("inventory_items", i.id, { cart_qty: Math.max(1, num(i.order_qty) || 1) }); if (r.ok) added++; }
+  }
+  syncCartFromDB(); render();
+  if (added) showToast("تمت إضافة " + added + " صنف لسلة الطلبات ✓");
+}
+async function clearCart() {
+  for (const id of Object.keys(cartMap)) await dbUpdate("inventory_items", id, { cart_qty: null });
+  syncCartFromDB(); render();
+}
 function openCart() { invCart = true; invCatId = null; invShort = false; invStock = false; openItemId = null; render(); }
 async function toggleLow(id) {
   const it = DB.items.find(i => i.id === id);
