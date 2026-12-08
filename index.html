@@ -2460,7 +2460,10 @@ function caseForm(id) {
       </div>
     </div>
     <label class="f">نوع الإجراء</label>
-    <input id="cf-proc" list="cf-proc-list" value="${esc(procVal)}" placeholder="اكتب نوع الإجراء بإيدك">
+    <div style="display:flex;gap:8px">
+      <input id="cf-proc" list="cf-proc-list" value="${esc(procVal)}" placeholder="اكتب نوع الإجراء بإيدك" style="flex:1">
+      <button type="button" onclick="document.getElementById('cf-proc').value='تقويم'" style="background:#E4EEE1;color:#3E6B34;border:1px solid #BFD3B8;border-radius:12px;padding:0 16px;font-weight:800;white-space:nowrap">تقويم</button>
+    </div>
     <datalist id="cf-proc-list">${PROC_CHIPS.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
     ${`<div class="grid3" style="margin-top:12px">
       <div><label class="f">السعر</label><div class="bigfield"><input id="cf-account" type="number" inputmode="decimal" value="${c ? num(c.account) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
@@ -2533,26 +2536,30 @@ function cfFollowAutofill() {
   const proc = document.getElementById("cf-proc");
   if (!kindEl || !sel || !proc) return;
   if (kindEl.value !== "followup") return;
-  if (proc.value) return;
   const pid = sel.value;
   if (!pid) return;
   const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const last = cs[0];
-  if (!last || !last.procedure) return;
-  let t = String(last.procedure).trim();
-  if (!/^متابعة/.test(t)) t = "متابعة " + t;
-  if (![...proc.options].some(o => o.value === t)) {
-    const opt = document.createElement("option");
-    opt.value = t; opt.textContent = t;
-    proc.insertBefore(opt, proc.lastElementChild);
+  if (!proc.value && last && last.procedure) {
+    let t = String(last.procedure).trim();
+    if (!/^متابعة/.test(t)) t = "متابعة " + t;
+    proc.value = t;
   }
-  proc.value = t;
   const accEl = document.getElementById("cf-account");
-  const tt = patientTotals(pid);
-  if (accEl && !num(accEl.value) && tt.total > 0) {
-    accEl.value = tt.total;
-    window._cfCarry = { total: tt.total, remBase: tt.rem };
-    updateCaseNet();
+  if (accEl && !num(accEl.value)) {
+    const tt = patientTotals(pid);
+    if (tt.total > 0) {
+      accEl.value = tt.total;
+      window._cfCarry = { total: tt.total, remBase: tt.rem };
+      updateCaseNet();
+    } else {
+      const os = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+      if (os.length && num(os[0].total_price) > 0) {
+        accEl.value = os[0].total_price;
+        window._cfCarry = { total: num(os[0].total_price), remBase: orthoRemaining(os[0]) };
+        updateCaseNet();
+      }
+    }
   }
 }
 function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); }
@@ -2589,7 +2596,7 @@ async function saveCase(id) {
     row.account = 0;
     row.paid = 0;
   }
-  if (!id && row.kind === "followup" && row.procedure === "متابعة تقويم") {
+  if (!id && row.kind === "followup" && (row.procedure === "متابعة تقويم" || row.procedure === "تقويم")) {
     const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
     if (myOrtho.length) {
       const oc = myOrtho[0];
