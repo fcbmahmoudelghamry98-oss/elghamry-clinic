@@ -2559,6 +2559,32 @@ async function saveCase(id) {
     row.account = 0;
     row.paid = 0;
   }
+  if (!id && row.kind === "followup" && row.procedure === "متابعة تقويم") {
+    const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+    if (myOrtho.length) {
+      const oc = myOrtho[0];
+      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, upper_wire: "", lower_wire: "", note: "", created_at: new Date().toISOString() });
+      if (!rv.ok) { alert(saveErrText(rv)); return; }
+      if (num(row.paid) > 0) {
+        const rp = await dbInsert("ortho_payments", { id: uuid(), ortho_case_id: oc.id, date: row.date, amount: num(row.paid), created_at: new Date().toISOString() });
+        if (!rp.ok) { alert(saveErrText(rp)); return; }
+      }
+      const swy = document.getElementById("cf-appt-sw");
+      if (swy && swy.classList.contains("on")) {
+        await dbInsert("appointments", {
+          id: uuid(), patient_id: pid,
+          date: document.getElementById("cf-apptdate").value || selDate,
+          time: document.getElementById("cf-appttime").value || null,
+          kind: "followup", done: false, created_at: new Date().toISOString()
+        });
+      }
+      closeModal();
+      await refresh();
+      patientTab = "sessions";
+      openPatient(pid);
+      return;
+    }
+  }
   if (!id && row.kind === "new" && row.procedure === "تقويم" && num(row.account) > 0 && !DB.ortho.some(o => o.patient_id === pid)) {
     const orow = { id: uuid(), patient_id: pid, start_date: row.date, total_price: num(row.account), down_payment: num(row.paid), monthly: 0, notes: "", created_at: new Date().toISOString() };
     const r = await dbInsert("ortho_cases", orow);
