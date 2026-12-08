@@ -607,14 +607,31 @@ function caseChip(c) {
   if (num(c.account) > 0) return '<span class="chip ok">مسدد</span>';
   return "";
 }
+const EXP_CATS = ["فواتير", "مرتبات", "إيجار", "مستلزمات", "فلوس معمل", "مصاريف أخرى"];
 function expCategory(item) {
-  const s = String(item || "");
+  const s = String(item || "").trim();
+  if (!s) return "أخرى";
+  if (EXP_CATS.includes(s)) return s;
   if (/إيجار|ايجار/.test(s)) return "إيجار";
   if (/مرتب|راتب|أجر|اجر/.test(s)) return "مرتبات";
-  if (/كهرب|مياه|مايه|نور|غاز/.test(s)) return "كهربا ومياه";
+  if (/كهرب|مياه|مايه|نور|غاز/.test(s)) return "فواتير";
+  if (/معمل/.test(s)) return "فلوس معمل";
   if (/صيانة|صيانه|تصليح/.test(s)) return "صيانة";
-  if (/مواد|خامات|كومبوزيت|حشو|أدوات|ادوات|مستهلكات|معمل/.test(s)) return "مواد";
-  return "أخرى";
+  if (/مواد|خامات|كومبوزيت|حشو|أدوات|ادوات|مستهلكات|سرنجات/.test(s)) return "مستلزمات";
+  return s;
+}
+function expCatOptions(selected) {
+  const cats = [...EXP_CATS];
+  DB.expenses.forEach(e => { const c = expCategory(e.item); if (c && !cats.includes(c)) cats.push(c); });
+  if (selected && !cats.includes(selected)) cats.push(selected);
+  return cats.map(c => `<option value="${esc(c)}" ${c === selected ? "selected" : ""}>${esc(c)}</option>`).join("");
+}
+function expCatChange() {
+  const s = document.getElementById("ef-item");
+  const n = document.getElementById("ef-item-new");
+  if (!s || !n) return;
+  if (s.value === "__new__") { n.classList.remove("hidden"); n.focus(); }
+  else n.classList.add("hidden");
 }
 /* ============ حسابات ============ */
 /* المتبقي: حالات التقويم مش داخلة في أي إجمالي متبقي — ليها حسابها لوحدها */
@@ -1350,12 +1367,11 @@ function viewCases() {
   let h = pageHead(fmtDate(selDate), title, "");
   h += weekStripHtml();
   if (isDoctor()) h += daySummaryHtml();
-  h += `<div class="grid2" style="margin-top:12px">
-      <button class="goldpill" style="justify-content:center;padding:13px" onclick="caseForm()"><span class="plus">+</span> مريض جه</button>
-      <button class="darkpill" style="justify-content:center;padding:13px" onclick="apptForm()"><span class="plus">+</span> حجز</button>
+  h += `<div style="margin-top:12px">
+      <button class="darkpill" style="justify-content:center;padding:13px;width:100%" onclick="apptForm()"><span class="plus">+</span> حجز</button>
     </div>`;
   h += `<h2 class="sec"><span>حالات اليوم · ${dayCases.length}</span></h2>`;
-  h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «حالة جديدة» لما أول حالة تيجي</div>';
+  h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «إضافة مريض» لما أول حالة تيجي</div>';
   h += `<button class="btn ghost" style="width:100%;margin-top:14px" onclick="toggleAppts()">حجوزات النهاردة · ${appts.length} ${apptsOpen ? "▲" : "▼"}</button>`;
   if (apptsOpen) {
     const came = appts.filter(a => a.done).length;
@@ -1378,6 +1394,7 @@ function viewCases() {
       <span class="gold" style="font-size:13px">المخزن</span>
     </div>`;
   }
+  h += `<button class="floatbtn" onclick="caseForm()"><span>+</span> إضافة مريض</button>`;
   return h;
 }
 function pickDay(iso) { if (iso) { selDate = iso; apptsOpen = false; monthCursor = firstOfMonth(parseDate(iso)); render(); } }
@@ -2711,19 +2728,29 @@ async function delOrthoPhoto(photoId) {
 /* ============ المصروفات (فورمس) ============ */
 function expenseForm(id) {
   const e = id ? DB.expenses.find(x => x.id === id) : null;
+  const sel = e ? expCategory(e.item) : "مستلزمات";
   openModal(`${modalHead(e ? "تعديل مصروف" : "مصروف جديد")}
-    <label class="f">التاريخ</label>
-    <input id="ef-date" type="date" value="${e ? e.date : selDate}">
-    <label class="f">البيان</label>
-    <input id="ef-item" placeholder="مثال: إيجار، مرتب، خامات..." value="${e ? esc(e.item || "") : ""}">
-    <label class="f">المبلغ (ج)</label>
-    <input id="ef-amount" type="number" inputmode="decimal" value="${e ? num(e.amount) : ""}">
+    <div class="grid2">
+      <div><label class="f">المبلغ (ج)</label>
+      <input id="ef-amount" type="number" inputmode="decimal" value="${e ? num(e.amount) : ""}"></div>
+      <div><label class="f">التاريخ</label>
+      <input id="ef-date" type="date" value="${e ? e.date : selDate}"></div>
+    </div>
+    <label class="f">البند</label>
+    <select id="ef-item" onchange="expCatChange()">${expCatOptions(sel)}<option value="__new__">+ أضف بند جديد بنفسك…</option></select>
+    <input id="ef-item-new" class="hidden" placeholder="اكتب اسم البند الجديد" style="margin-top:8px">
     <button class="fab gold" style="margin-top:16px" onclick="saveExpense('${id || ""}')">حفظ</button>`);
 }
 async function saveExpense(id) {
+  const selCat = document.getElementById("ef-item").value;
+  let item = selCat;
+  if (selCat === "__new__") {
+    item = document.getElementById("ef-item-new").value.trim();
+    if (!item) { alert("اكتب اسم البند الجديد"); return; }
+  }
   const row = {
     date: document.getElementById("ef-date").value || selDate,
-    item: document.getElementById("ef-item").value.trim(),
+    item,
     amount: num(document.getElementById("ef-amount").value)
   };
   const r = id ? await dbUpdate("expenses", id, row)
