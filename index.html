@@ -1546,7 +1546,9 @@ function lastVisitText(pid) {
 function lastActivityDate(pid) {
   let d = "";
   DB.cases.forEach(c => { if (c.patient_id === pid && String(c.date) > d) d = String(c.date); });
-  DB.ortho.forEach(o => { if (o.patient_id === pid && String(o.start_date) > d) d = String(o.start_date); });
+  const oids = new Set();
+  DB.ortho.forEach(o => { if (o.patient_id === pid) { oids.add(o.id); if (String(o.start_date) > d) d = String(o.start_date); } });
+  DB.ovisits.forEach(v => { if (oids.has(v.ortho_case_id) && String(v.date) > d) d = String(v.date); });
   return d;
 }
 function hasPatientFile(pid) {
