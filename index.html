@@ -1242,7 +1242,7 @@ function pickPatient(prefix, id) {
   document.getElementById(prefix + "-patient").value = id;
   document.getElementById(prefix + "-psearch").value = p.name;
   document.getElementById(prefix + "-presults").innerHTML = "";
-  if (prefix === "cf") cfPatientInfo();
+  if (prefix === "cf") { cfPatientInfo(); cfFollowAutofill(); }
   else fillPatientQuick(prefix);
 }
 function quickPatientFields(prefix) {
@@ -2406,7 +2406,7 @@ function caseForm(id) {
     <div class="grid2">
       <div><label class="f">التاريخ</label><input id="cf-date" type="date" value="${c ? c.date : selDate}"></div>
       <div><label class="f">نوع الحالة</label>
-        <select id="cf-kind">
+        <select id="cf-kind" onchange="cfKindChange()">
           <option value="new" ${c && c.kind === "new" ? "selected" : ""}>حالة جديدة</option>
           <option value="followup" ${c && c.kind === "followup" ? "selected" : ""}>متابعة</option>
         </select>
@@ -2466,6 +2466,30 @@ function cfPatientInfo() {
     <button class="btn ghost small" style="width:100%;margin-top:8px" onclick="closeModal();openPatient('${pid}')">عرض ملف المريض</button>
   </div>`;
 }
+function cfFollowAutofill() {
+  const kindEl = document.getElementById("cf-kind");
+  const sel = document.getElementById("cf-patient");
+  const proc = document.getElementById("cf-proc");
+  if (!kindEl || !sel || !proc) return;
+  if (kindEl.value !== "followup") return;
+  if (proc.value) return;
+  const pid = sel.value;
+  if (!pid) return;
+  const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const last = cs[0];
+  if (!last || !last.procedure) return;
+  let t = String(last.procedure).trim();
+  if (!/^متابعة/.test(t)) t = "متابعة " + t;
+  if (![...proc.options].some(o => o.value === t)) {
+    const opt = document.createElement("option");
+    opt.value = t; opt.textContent = t;
+    proc.insertBefore(opt, proc.lastElementChild);
+  }
+  proc.value = t;
+  const other = document.getElementById("cf-proc-other");
+  if (other) other.classList.add("hidden");
+}
+function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); }
 function cfProcChange() {
   const sel = document.getElementById("cf-proc");
   const other = document.getElementById("cf-proc-other");
