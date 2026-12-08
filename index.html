@@ -497,7 +497,6 @@ let invStock = false;
 let invCart = false;
 let HAS_LOW = false;
 let HAS_CART = false;
-let HAS_APPT_PROC = false;
 let HAS_PATEXT = false;
 let totalsMode = "daily";
 let totalsDate = todayISO();
@@ -1093,7 +1092,6 @@ async function loadAll() {
   DB = next;
   try { const { error } = await sb.from("inventory_items").select("is_low").limit(1); HAS_LOW = !error; } catch (e) { HAS_LOW = false; }
   try { const { error } = await sb.from("inventory_items").select("cart_qty").limit(1); HAS_CART = !error; } catch (e) { HAS_CART = false; }
-  try { const { error } = await sb.from("appointments").select("procedure").limit(1); HAS_APPT_PROC = !error; } catch (e) { HAS_APPT_PROC = false; }
   try { const { error } = await sb.from("patients").select("address").limit(1); HAS_PATEXT = !error; } catch (e) { HAS_PATEXT = false; }
   {
     try {
@@ -1446,7 +1444,7 @@ function apptCard(a) {
       ? '<span class="badge" style="background:var(--due-bg);color:var(--due)">ملحقش</span>'
       : '<span class="badge" style="background:#EFEBE2;color:#6E6857">جاي</span>');
   const kind = a.kind === "booking" ? '<span class="badge">حجز جديد</span>' : '<span class="badge follow">متابعة</span>';
-  const sub = [a.procedure ? esc(a.procedure) : (last ? esc(last.procedure || "جلسة") : ""), p.phone ? esc(p.phone) : ""].filter(Boolean).join(" · ");
+  const sub = [last ? esc(last.procedure || "جلسة") : "", p.phone ? esc(p.phone) : ""].filter(Boolean).join(" · ");
   const tpA = timeParts(a.time);
   const when = "📅 " + fmtDate(a.date) + (a.time ? " · الساعة " + tpA.hh + (tpA.ap ? " " + tpA.ap : "") : "");
   return `<div class="card appt-card ${a.kind === "followup" ? "followup" : ""} ${a.done ? "done" : ""}">
@@ -2372,13 +2370,10 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
       <div><label class="f">الساعة</label><input id="af-time" type="time" value="${a ? esc(a.time || "") : ""}"></div>
     </div>
     <label class="f">نوعها</label>
-    <select id="af-kind" onchange="apptPatientInfo()">
+    <select id="af-kind">
       <option value="booking" ${a && a.kind === "booking" ? "selected" : ""} ${!a && presetKind === "booking" ? "selected" : ""}>حجز جديد</option>
       <option value="followup" ${a && a.kind === "followup" ? "selected" : ""} ${!a && presetKind === "followup" ? "selected" : ""}>متابعة</option>
     </select>
-    <label class="f">نوع الإجراء</label>
-    <input id="af-proc" list="af-proc-list" value="${a ? esc(a.procedure || "") : ""}" placeholder="اكتبه بإيدك">
-    <datalist id="af-proc-list">${PROC_CHIPS.map(x => `<option value="${esc(x)}">`).join("")}<option value="متابعة تقويم"></datalist>
     <button class="fab gold" style="margin-top:18px" onclick="saveAppt('${id || ""}')">حفظ</button>`);
   fillPatientQuick("af");
   apptPatientInfo();
@@ -2394,13 +2389,6 @@ function apptPatientInfo() {
   const t = patientTotals(pid);
   const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const last = cs[0];
-  const kindEl = document.getElementById("af-kind");
-  const procEl = document.getElementById("af-proc");
-  if (kindEl && procEl && kindEl.value === "followup" && last && !procEl.value) {
-    let t2 = String(last.procedure || "").trim();
-    if (t2 && !/^متابعة/.test(t2)) t2 = "متابعة " + t2;
-    procEl.value = t2;
-  }
   box.innerHTML = `<div class="card" style="margin-top:10px;background:var(--gold-wash);border-color:var(--gold-soft)">
     <div class="stat" style="border-top:none;padding-top:0"><span>آخر زيارة</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDate(last.date) : "أول مرة"}</b></div>
     <div class="stat"><span>إجمالي العلاج</span><b>${money(t.total)}</b></div>
@@ -2417,9 +2405,6 @@ async function saveAppt(id) {
     time: document.getElementById("af-time").value || null,
     kind: document.getElementById("af-kind").value
   };
-  const procVal = document.getElementById("af-proc").value.trim();
-  if (HAS_APPT_PROC) row.procedure = procVal;
-  else if (procVal) alert("نوع الإجراء محتاج سطر تحديث قاعدة البيانات عشان يتخزن — الحجز هيتحفظ من غيره المرة دي.");
   const r = id ? await dbUpdate("appointments", id, row)
     : await dbInsert("appointments", { id: uuid(), done: false, created_at: new Date().toISOString(), ...row });
   if (!r.ok) { alert("حصلت مشكلة في حفظ المعاد"); return; }
@@ -2449,13 +2434,8 @@ function caseForm(id) {
       </div>
     </div>
     <label class="f">نوع الإجراء</label>
-    <select id="cf-proc" onchange="cfProcChange()">
-      <option value="" ${!procVal ? "selected" : ""}>اختار الإجراء…</option>
-      ${PROC_CHIPS.map(p => `<option value="${esc(p)}" ${procVal === p ? "selected" : ""}>${esc(p)}</option>`).join("")}
-      ${procVal && !PROC_CHIPS.includes(procVal) ? `<option value="${esc(procVal)}" selected>${esc(procVal)}</option>` : ""}
-      <option value="__other__">أخرى (اكتبها)…</option>
-    </select>
-    <input id="cf-proc-other" class="hidden" placeholder="اكتب الإجراء" style="margin-top:8px">
+    <input id="cf-proc" list="cf-proc-list" value="${esc(procVal)}" placeholder="اكتب نوع الإجراء بإيدك">
+    <datalist id="cf-proc-list">${PROC_CHIPS.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
     ${`<div class="grid3" style="margin-top:12px">
       <div><label class="f">السعر</label><div class="bigfield"><input id="cf-account" type="number" inputmode="decimal" value="${c ? num(c.account) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المدفوع</label><div class="bigfield goldline"><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
@@ -2523,8 +2503,6 @@ function cfFollowAutofill() {
     proc.insertBefore(opt, proc.lastElementChild);
   }
   proc.value = t;
-  const other = document.getElementById("cf-proc-other");
-  if (other) other.classList.add("hidden");
   const accEl = document.getElementById("cf-account");
   const tt = patientTotals(pid);
   if (accEl && !num(accEl.value) && tt.total > 0) {
@@ -2534,11 +2512,6 @@ function cfFollowAutofill() {
   }
 }
 function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); }
-function cfProcChange() {
-  const sel = document.getElementById("cf-proc");
-  const other = document.getElementById("cf-proc-other");
-  if (other) other.classList.toggle("hidden", !sel || sel.value !== "__other__");
-}
 function toggleFollow(btn) {
   btn.classList.toggle("on");
   document.getElementById("cf-appt-box").classList.toggle("hidden", !btn.classList.contains("on"));
@@ -2558,9 +2531,7 @@ async function saveCase(id) {
   const row = {
     patient_id: pid,
     date: document.getElementById("cf-date").value || selDate,
-    procedure: document.getElementById("cf-proc").value === "__other__"
-      ? document.getElementById("cf-proc-other").value.trim()
-      : document.getElementById("cf-proc").value.trim(),
+    procedure: document.getElementById("cf-proc").value.trim(),
     kind: document.getElementById("cf-kind").value
   };
   const accEl = document.getElementById("cf-account");
