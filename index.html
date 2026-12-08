@@ -2585,7 +2585,7 @@ async function saveCase(id) {
       return;
     }
   }
-  if (!id && row.kind === "new" && row.procedure === "تقويم" && num(row.account) > 0 && !DB.ortho.some(o => o.patient_id === pid)) {
+  if (!id && row.kind === "new" && row.procedure === "تقويم" && num(row.account) > 0) {
     const orow = { id: uuid(), patient_id: pid, start_date: row.date, total_price: num(row.account), down_payment: num(row.paid), monthly: 0, notes: "", created_at: new Date().toISOString() };
     const r = await dbInsert("ortho_cases", orow);
     if (!r.ok) { alert(saveErrText(r)); return; }
