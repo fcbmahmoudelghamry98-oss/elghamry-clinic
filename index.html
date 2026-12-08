@@ -1596,9 +1596,16 @@ function viewPatients() {
   h += `<input id="patsearch" placeholder="ابحث بالاسم أو الكود أو الموبايل" value="${esc(patientSearch)}"
       oninput="patientSearch=this.value;render();keepFocus()" style="background:#fff">`;
   h += `<div class="filters">
-    ${[["all", "الكل"], ["due", "عليه متبقي"], ["soon", "متابعة قريبة"]]
+    ${[["all", "الكل"], ["due", "عليه متبقي"], ["soon", "متابعة قريبة"], ["ortho", "حالات التقويم"]]
       .map(([k, l]) => `<button class="${patientFilter === k ? "on" : ""}" onclick="patientFilter='${k}';render()">${l}</button>`).join("")}
   </div>`;
+  if (patientFilter === "ortho") {
+    const os = DB.ortho.filter(o => { const p = patientById(o.patient_id); return p && (!q || String(p.name).includes(q) || String(p.phone || "").includes(q)); })
+      .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+    h += os.length ? os.map(o => orthoCard(o)).join("") : '<div class="card muted">لا توجد حالات تقويم</div>';
+    h += `<button class="floatbtn" onclick="patientForm()"><span>+</span> إضافة مريض</button>`;
+    return h;
+  }
   h += list.length ? list.map(p => {
     const f = patientFlag(p);
     return `<div class="card" style="cursor:pointer" onclick="openPatient('${p.id}')">
