@@ -1769,9 +1769,9 @@ function viewExpenses() {
     <h2 class="sec"><span>التوزيع</span><button class="linkbtn" onclick="expNav(-1)">الشهر اللي فات</button></h2>
     ${catList.length ? `<div class="catgrid">${catList.map(([c, v]) => `<div class="cc"><div class="n">${esc(c)}</div><div class="v">${money(v)}</div></div>`).join("")}</div>` : '<div class="card muted">لا توجد مصاريف في الشهر ده</div>'}`;
   }
-  h += `<h2 class="sec"><span>آخر المصاريف</span><button class="linkbtn" onclick="expenseForm()">+ إضافة مصروف</button></h2>
+  h += `<h2 class="sec"><span>آخر المصاريف</span></h2>
     ${list.length ? list.map(expenseCard).join("") : '<div class="card muted">لا توجد مصاريف مسجلة في الشهر ده</div>'}
-    <button class="fab" onclick="expenseForm()">+ إضافة مصروف</button>`;
+    <button class="floatbtn" onclick="expenseForm()"><span>+</span> إضافة مصروف</button>`;
   return h;
 }
 
