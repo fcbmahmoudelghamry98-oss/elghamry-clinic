@@ -1225,10 +1225,16 @@ function pickerSearch(prefix) {
   const q = normTxt(inp.value).trim();
   if (!q) { box.innerHTML = ""; return; }
   const digits = q.replace(/\D/g, "");
-  const hits = DB.patients.filter(p =>
+  let hits = DB.patients.filter(p =>
     normTxt(p.name).includes(q) || normTxt(p.phone).includes(q) ||
     (digits && String(fileNo(p.id)).includes(digits))
-  ).slice(0, 8);
+  );
+  if (hits.length < 8) {
+    const words = q.split(/\s+/).filter(w => w.length >= 3);
+    const extra = DB.patients.filter(p => !hits.includes(p) && words.some(w => normTxt(p.name).includes(w)));
+    hits = hits.concat(extra);
+  }
+  hits = hits.slice(0, 8);
   box.innerHTML = hits.length
     ? `<div class="card" style="margin-top:6px;padding:4px 8px">${hits.map(p => `
       <button type="button" class="pickrow" onclick="pickPatient('${prefix}','${p.id}')">
@@ -2408,13 +2414,12 @@ function apptPatientInfo() {
   const p = patientById(pid);
   if (!p) { box.innerHTML = ""; return; }
   const t = patientTotals(pid);
-  const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const last = cs[0];
   box.innerHTML = `<div class="card" style="margin-top:10px;background:var(--gold-wash);border-color:var(--gold-soft)">
-    <div class="stat" style="border-top:none;padding-top:0"><span>آخر زيارة</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDate(last.date) : "أول مرة"}</b></div>
+    <div class="stat" style="border-top:none;padding-top:0"><span>آخر زيارة</span><b>${lastVisitHtml(pid)}</b></div>
     <div class="stat"><span>إجمالي العلاج</span><b>${money(t.total)}</b></div>
     <div class="stat"><span>دفعت</span><b style="color:var(--ok)">${money(t.paid)}</b></div>
     <div class="stat"><span>باقي عليها</span><b style="color:var(--due)">${money(t.rem)}</b></div>
+    ${orthoStripHtml(pid)}
   </div>`;
 }
 async function saveAppt(id) {
@@ -2482,6 +2487,25 @@ function caseForm(id) {
   updateCaseNet();
   cfPatientInfo();
 }
+function lastVisitHtml(pid) {
+  const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const oids = new Set(DB.ortho.filter(o => o.patient_id === pid).map(o => o.id));
+  const ovs = DB.ovisits.filter(v => oids.has(v.ortho_case_id)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const os = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+  const cands = [];
+  if (cs[0]) cands.push({ d: String(cs[0].date), t: esc(cs[0].procedure || "جلسة") + " · " + fmtDate(cs[0].date) });
+  if (ovs[0]) cands.push({ d: String(ovs[0].date), t: "متابعة تقويم · " + fmtDate(ovs[0].date) });
+  if (os[0]) cands.push({ d: String(os[0].start_date), t: "بداية تقويم · " + fmtDate(os[0].start_date) });
+  if (!cands.length) return "أول مرة";
+  cands.sort((a, b) => b.d.localeCompare(a.d));
+  return cands[0].t;
+}
+function orthoStripHtml(pid) {
+  const os = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+  if (!os.length) return "";
+  const o = os[0];
+  return `<div style="background:#E4EEE1;border:1px solid #BFD3B8;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px"><b style="color:#3E6B34">تقويم</b> · إجمالي ${money(o.total_price)} · دفع ${money(orthoPaid(o))} · <b style="color:var(--due)">باقي ${money(orthoRemaining(o))}</b></div>`;
+}
 function cfPatientInfo() {
   const box = document.getElementById("cf-pinfo");
   if (!box) return;
@@ -2491,15 +2515,14 @@ function cfPatientInfo() {
   const p = patientById(pid);
   fillPatientQuick("cf");
   const t = patientTotals(pid);
-  const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const last = cs[0];
   box.innerHTML = `<div class="card" style="margin-top:10px;background:var(--gold-wash);border-color:var(--gold-soft)">
     <div class="stat" style="border-top:none;padding-top:0"><span>التليفون</span><b>${esc(p.phone || "—")}</b></div>
     <div class="stat"><span>السن</span><b>${p.age != null ? p.age : "—"}</b></div>
-    <div class="stat"><span>آخر زيارة</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDate(last.date) : "أول مرة"}</b></div>
+    <div class="stat"><span>آخر زيارة</span><b>${lastVisitHtml(pid)}</b></div>
     <div class="stat"><span>إجمالي العلاج</span><b>${money(t.total)}</b></div>
     <div class="stat"><span>دفعت</span><b style="color:var(--ok)">${money(t.paid)}</b></div>
     <div class="stat"><span>باقي عليها</span><b style="color:var(--due)">${money(t.rem)}</b></div>
+    ${orthoStripHtml(pid)}
     <button class="btn ghost small" style="width:100%;margin-top:8px" onclick="closeModal();openPatient('${pid}')">عرض ملف المريض</button>
   </div>`;
 }
