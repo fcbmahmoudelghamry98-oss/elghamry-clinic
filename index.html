@@ -1767,7 +1767,8 @@ function expNav(dir) { expMonth = new Date(expMonth.getFullYear(), expMonth.getM
 function viewExpenses() {
   const y = expMonth.getFullYear(), m = expMonth.getMonth();
   const start = isoOf(new Date(y, m, 1)), end = isoOf(new Date(y, m + 1, 0));
-  const list = DB.expenses.filter(e => e.date >= start && e.date <= end);
+  const list = DB.expenses.filter(e => e.date >= start && e.date <= end)
+    .filter(e => isDoctor() || (me && e.created_by === me.id));
   const label = expMonth.toLocaleDateString(AR, { month: "long", year: "numeric" });
   let h = pageHead(label, "المصاريف", logoMark());
   if (!isDoctor()) {
