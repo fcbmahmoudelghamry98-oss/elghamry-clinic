@@ -322,10 +322,11 @@
   /* ===== خريطة الأسنان ===== */
   .arch { background: #8E8E8E; border: 1px solid #7A7A7A; border-radius: 20px; padding: 10px 9px 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
   .arch .arch-lbl { font-size: 11.5px; font-weight: 800; color: #F5F1E6; text-align: center; margin-bottom: 7px; }
-  .jawrow { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+  .jawrow { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; direction: ltr; }
   .toothcell { background: none; border: none; padding: 1px 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .toothcell svg { width: 100%; height: auto; display: block; }
   .toothcell .tnum { font-size: 9px; font-weight: 800; color: #191919; line-height: 1; }
+  .toothcell.midstart { border-left: 2px solid rgba(25,25,25,.5); }
   .toothcell:active svg { transform: scale(.92); }
   .legendteeth .c-caries { background: #F3D9B8; color: #7A4A21; }
   .legendteeth .c-filled { background: #B9CCE6; color: #2E4A72; }
@@ -2153,7 +2154,8 @@ function jawRow(pid, teeth, upper) {
     const rec = DB.teeth.find(x => x.patient_id === pid && Number(x.tooth) === t);
     const svg = toothSvg(t, toothConds(rec), upper);
     const num = `<span class="tnum">${t}</span>`;
-    return `<button class="toothcell" onclick="toothForm('${pid}',${t})">${upper ? svg + num : num + svg}</button>`;
+    const mid = (t === 21 || t === 31) ? " midstart" : "";
+    return `<button class="toothcell${mid}" onclick="toothForm('${pid}',${t})">${upper ? svg + num : num + svg}</button>`;
   }).join("");
 }
 function dentalChartHtml(pid) {
@@ -2175,7 +2177,7 @@ function dentalChartHtml(pid) {
       <div class="jawrow">${jawRow(pid, upperR.concat(upperL), true)}</div>
     </div>
     <div class="arch"><div class="arch-lbl">الفك السفلي</div>
-      <div class="jawrow">${jawRow(pid, lowerL.concat(lowerR), false)}</div>
+      <div class="jawrow">${jawRow(pid, lowerR.concat(lowerL), false)}</div>
     </div>
     <div class="card">
       <div class="muted" style="margin-bottom:6px">دليل الحالات — ${marked.length} ضرس متعلم عليه</div>
