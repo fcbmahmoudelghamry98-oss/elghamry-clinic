@@ -2443,8 +2443,10 @@ function cfPatientInfo() {
   box.innerHTML = `<div class="card" style="margin-top:10px;background:var(--gold-wash);border-color:var(--gold-soft)">
     <div class="stat" style="border-top:none;padding-top:0"><span>التليفون</span><b>${esc(p.phone || "—")}</b></div>
     <div class="stat"><span>السن</span><b>${p.age != null ? p.age : "—"}</b></div>
+    <div class="stat"><span>آخر زيارة</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDate(last.date) : "أول مرة"}</b></div>
+    <div class="stat"><span>إجمالي العلاج</span><b>${money(t.total)}</b></div>
+    <div class="stat"><span>دفعت</span><b style="color:var(--ok)">${money(t.paid)}</b></div>
     <div class="stat"><span>باقي عليها</span><b style="color:var(--due)">${money(t.rem)}</b></div>
-    <div class="stat"><span>آخر تدخل</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDateShort(last.date) : "أول مرة"}</b></div>
     <button class="btn ghost small" style="width:100%;margin-top:8px" onclick="closeModal();openPatient('${pid}')">عرض ملف المريض</button>
   </div>`;
 }
