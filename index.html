@@ -1367,8 +1367,9 @@ function viewCases() {
   let h = pageHead(fmtDate(selDate), title, "");
   h += weekStripHtml();
   if (isDoctor()) h += daySummaryHtml();
-  h += `<div style="margin-top:12px">
-      <button class="darkpill" style="justify-content:center;padding:13px;width:100%" onclick="apptForm()"><span class="plus">+</span> حجز</button>
+  h += `<div class="grid2" style="margin-top:12px">
+      <button class="goldpill" style="justify-content:center;padding:13px" onclick="caseForm()"><span class="plus">+</span> إضافة مريض</button>
+      <button class="darkpill" style="justify-content:center;padding:13px" onclick="apptForm()"><span class="plus">+</span> حجز</button>
     </div>`;
   h += `<h2 class="sec"><span>حالات اليوم · ${dayCases.length}</span></h2>`;
   h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «إضافة مريض» لما أول حالة تيجي</div>';
@@ -1394,7 +1395,6 @@ function viewCases() {
       <span class="gold" style="font-size:13px">المخزن</span>
     </div>`;
   }
-  h += `<button class="floatbtn" onclick="caseForm()"><span>+</span> إضافة مريض</button>`;
   return h;
 }
 function pickDay(iso) { if (iso) { selDate = iso; apptsOpen = false; monthCursor = firstOfMonth(parseDate(iso)); render(); } }
