@@ -1566,11 +1566,13 @@ function patientFlag(p) {
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
   if (t.rem > 0) return { kind: "due", amount: money(t.rem), chip: "متبقي", chipCls: "due" };
   if (t.paid > 0 && t.rem <= 0) return { kind: "ok", amount: "مسدد", chip: nextAppt ? "متابعة " + fmtDateShort(nextAppt.date) : "مسدد", chipCls: nextAppt ? "ok" : "ok" };
+  const os = DB.ortho.filter(o => o.patient_id === p.id);
+  if (os.length) return { kind: "ok", amount: "", chip: "تقويم", chipCls: "ok" };
   return { kind: "new", amount: "", chip: "مريض جديد", chipCls: "pre" };
 }
 function lastVisitText(pid) {
-  const cs = DB.cases.filter(c => c.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  return cs.length ? "آخر زيارة " + fmtDateShort(cs[0].date) : "أول زيارة";
+  const d = lastActivityDate(pid);
+  return d ? "آخر زيارة " + fmtDateShort(d) : "أول زيارة";
 }
 function lastActivityDate(pid) {
   let d = "";
@@ -1626,6 +1628,7 @@ function viewPatients() {
           <span class="chip ${f.chipCls}">${esc(f.chip)}</span>
         </div>
       </div>
+      ${orthoStripHtml(p.id)}
     </div>`;
   }).join("") : '<div class="card muted">لا يوجد مرضى بالفلتر ده</div>';
   h += `<button class="floatbtn" onclick="patientForm()"><span>+</span> إضافة مريض</button>`;
