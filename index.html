@@ -92,6 +92,7 @@
     flex: 0 0 auto; box-shadow: 0 4px 12px rgba(36,31,24,.18);
   }
   .avatar.sm { width: 38px; height: 38px; border-radius: 13px; font-size: 12.5px; }
+  .logomark { width: 38px; height: 38px; border-radius: 13px; display: block; }
   .backbtn { width: 40px; height: 40px; border-radius: 14px; background: #fff; border: 1px solid var(--line); font-size: 17px; color: var(--ink); box-shadow: var(--shadow); }
   /* ===== كروت ===== */
   .card {
@@ -585,6 +586,9 @@ function timeSortVal(t) { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
 /* ============ أدوات الشكل ============ */
 function avatar(name, small) {
   return `<div class="avatar ${small ? "sm" : ""}">${esc(initials(name))}</div>`;
+}
+function logoMark() {
+  return `<img src="icon.svg" alt="شعار العيادة" class="logomark">`;
 }
 function pageHead(kicker, title, side) {
   return `<div class="pagehead">
@@ -1481,7 +1485,7 @@ function viewPatients() {
     const limit = isoOf(addDays(new Date(), 14));
     list = list.filter(p => DB.appointments.some(a => a.patient_id === p.id && !a.done && a.date >= todayISO() && a.date <= limit));
   }
-  let h = pageHead(DB.patients.filter(p => hasPatientFile(p.id)).length + " مريض في العيادة", "المرضى", avatar(shortDocName() || "د", true));
+  let h = pageHead(DB.patients.filter(p => hasPatientFile(p.id)).length + " مريض في العيادة", "المرضى", logoMark());
   h += `<input id="patsearch" placeholder="ابحث بالاسم أو الكود أو الموبايل" value="${esc(patientSearch)}"
       oninput="patientSearch=this.value;render();keepFocus()" style="background:#fff">`;
   h += `<div class="filters">
@@ -1683,7 +1687,7 @@ function viewExpenses() {
   const start = isoOf(new Date(y, m, 1)), end = isoOf(new Date(y, m + 1, 0));
   const list = DB.expenses.filter(e => e.date >= start && e.date <= end);
   const label = expMonth.toLocaleDateString(AR, { month: "long", year: "numeric" });
-  let h = pageHead(label, "المصاريف", avatar(shortDocName() || "د", true));
+  let h = pageHead(label, "المصاريف", logoMark());
   if (isDoctor()) {
     const total = list.reduce((s, e) => s + num(e.amount), 0);
     const cats = {};
@@ -1858,7 +1862,7 @@ function viewInventory() {
   const lastMove = (DB.movements || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
   const cats = invCats();
   const noCat = itemsOfCat(null);
-  let h = pageHead(lastMove ? "آخر حركة " + fmtDateShort(lastMove.date) : "المخزن والمواد", "المخزن", avatar(shortDocName() || "د", true));
+  let h = pageHead(lastMove ? "آخر حركة " + fmtDateShort(lastMove.date) : "المخزن والمواد", "المخزن", logoMark());
   if (MISSING.inventory_items) {
     h += `<div class="ok-note">جداول المخزن لسه مااتعملتش في قاعدة البيانات. شغّل ملف <b>inventory-migration.sql</b> في Supabase مرة واحدة، وبعدها الصفحة دي هتشتغل.</div>`;
   }

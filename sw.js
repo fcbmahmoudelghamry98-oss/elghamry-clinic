@@ -1,6 +1,6 @@
 // Service Worker — التطبيق يفتح ويشتغل من غير نت
 // ملفات التطبيق بتتخزن على الجهاز، وطلبات قاعدة البيانات بتروح الشبكة على طول
-const CACHE = "elghamry-clinic-v52";
+const CACHE = "elghamry-clinic-v53";
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.json", "./icon.svg"];
 const CDN = [
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
