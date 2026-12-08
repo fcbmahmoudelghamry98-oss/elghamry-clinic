@@ -1363,9 +1363,21 @@ function timelineHtml(appts) {
     </div>`;
   }).join("");
 }
+function orthoVisitDayCard(v) {
+  const o = DB.ortho.find(x => x.id === v.ortho_case_id);
+  if (!o) return "";
+  const p = patientById(o.patient_id);
+  const wires = [v.upper_wire ? "علوي " + v.upper_wire : "", v.lower_wire ? "سفلي " + v.lower_wire : ""].filter(Boolean).join(" · ");
+  return `<div class="card" style="cursor:pointer" onclick="patientTab='sessions';openPatient('${o.patient_id}')">
+    <div class="row"><b>${esc(p.name)}</b><span class="badge follow">متابعة تقويم</span></div>
+    <div class="muted" style="margin-top:4px">زيارة شدّ${wires ? " · " + esc(wires) : ""}${v.note ? " · " + esc(v.note) : ""} · متبقي التقويم ${money(orthoRemaining(o))}</div>
+  </div>`;
+}
 function viewCases() {
   const appts = DB.appointments.filter(a => a.date === selDate);
   const dayCases = DB.cases.filter(c => c.date === selDate);
+  const dayOrtho = DB.ortho.filter(o => o.start_date === selDate);
+  const dayOrthoVisits = DB.ovisits.filter(v => v.date === selDate);
   const low = lowStockItems();
   const title = isDoctor() && shortDocName() ? "أهلاً دكتور " + shortDocName() : "أهلاً";
   let h = pageHead(fmtDate(selDate), title, "");
@@ -1381,8 +1393,9 @@ function viewCases() {
       <button class="darkpill" style="justify-content:center;padding:13px" onclick="apptForm()"><span class="plus">+</span> حجز</button>
     </div>`;
   }
-  h += `<h2 class="sec"><span>حالات اليوم · ${dayCases.length}</span></h2>`;
-  h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : (selDate > todayISO()
+  h += `<h2 class="sec"><span>حالات اليوم · ${dayCases.length + dayOrtho.length + dayOrthoVisits.length}</span></h2>`;
+  const dayItems = dayCases.map(c => caseCard(c, false)).join("") + dayOrtho.map(o => orthoCard(o)).join("") + dayOrthoVisits.map(v => orthoVisitDayCard(v)).join("");
+  h += dayItems ? dayItems : (selDate > todayISO()
     ? '<div class="card muted">اليوم ده لسه مجاش — مفيش حالات، تقدر تحجز بس من زرار «حجز»</div>'
     : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «إضافة مريض» لما أول حالة تيجي</div>');
   h += `<button class="btn ghost" style="width:100%;margin-top:14px" onclick="toggleAppts()">حجوزات النهاردة · ${appts.length} ${apptsOpen ? "▲" : "▼"}</button>`;
@@ -1444,6 +1457,7 @@ function apptCard(a) {
       ? '<span class="badge" style="background:var(--due-bg);color:var(--due)">ملحقش</span>'
       : '<span class="badge" style="background:#EFEBE2;color:#6E6857">جاي</span>');
   const kind = a.kind === "booking" ? '<span class="badge">حجز جديد</span>' : '<span class="badge follow">متابعة</span>';
+  const orthoTag = DB.ortho.some(o => o.patient_id === a.patient_id) ? '<span class="badge" style="background:#E4EEE1;color:#3E6B34">تقويم</span>' : "";
   const sub = [last ? esc(last.procedure || "جلسة") : "", p.phone ? esc(p.phone) : ""].filter(Boolean).join(" · ");
   const tpA = timeParts(a.time);
   const when = "📅 " + fmtDate(a.date) + (a.time ? " · الساعة " + tpA.hh + (tpA.ap ? " " + tpA.ap : "") : "");
@@ -1451,7 +1465,7 @@ function apptCard(a) {
     <div class="srow">
       <div class="grow">
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <b style="font-size:16.5px">${esc(p.name)}</b>${kind}${status}
+          <b style="font-size:16.5px">${esc(p.name)}</b>${kind}${orthoTag}${status}
         </div>
         <div style="margin-top:3px;font-weight:700;font-size:13px">${when}</div>
         <div class="muted" style="margin-top:3px">${sub || "من غير تليفون"}</div>
