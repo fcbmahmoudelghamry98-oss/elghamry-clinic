@@ -497,6 +497,7 @@ let invStock = false;
 let invCart = false;
 let HAS_LOW = false;
 let HAS_CART = false;
+let HAS_APPT_PROC = false;
 let HAS_PATEXT = false;
 let totalsMode = "daily";
 let totalsDate = todayISO();
@@ -1092,6 +1093,7 @@ async function loadAll() {
   DB = next;
   try { const { error } = await sb.from("inventory_items").select("is_low").limit(1); HAS_LOW = !error; } catch (e) { HAS_LOW = false; }
   try { const { error } = await sb.from("inventory_items").select("cart_qty").limit(1); HAS_CART = !error; } catch (e) { HAS_CART = false; }
+  try { const { error } = await sb.from("appointments").select("procedure").limit(1); HAS_APPT_PROC = !error; } catch (e) { HAS_APPT_PROC = false; }
   try { const { error } = await sb.from("patients").select("address").limit(1); HAS_PATEXT = !error; } catch (e) { HAS_PATEXT = false; }
   {
     try {
@@ -1444,7 +1446,7 @@ function apptCard(a) {
       ? '<span class="badge" style="background:var(--due-bg);color:var(--due)">ملحقش</span>'
       : '<span class="badge" style="background:#EFEBE2;color:#6E6857">جاي</span>');
   const kind = a.kind === "booking" ? '<span class="badge">حجز جديد</span>' : '<span class="badge follow">متابعة</span>';
-  const sub = [last ? esc(last.procedure || "جلسة") : "", p.phone ? esc(p.phone) : ""].filter(Boolean).join(" · ");
+  const sub = [a.procedure ? esc(a.procedure) : (last ? esc(last.procedure || "جلسة") : ""), p.phone ? esc(p.phone) : ""].filter(Boolean).join(" · ");
   const tpA = timeParts(a.time);
   const when = "📅 " + fmtDate(a.date) + (a.time ? " · الساعة " + tpA.hh + (tpA.ap ? " " + tpA.ap : "") : "");
   return `<div class="card appt-card ${a.kind === "followup" ? "followup" : ""} ${a.done ? "done" : ""}">
@@ -2370,10 +2372,13 @@ function apptForm(id, presetPatient, presetDate, presetKind) {
       <div><label class="f">الساعة</label><input id="af-time" type="time" value="${a ? esc(a.time || "") : ""}"></div>
     </div>
     <label class="f">نوعها</label>
-    <select id="af-kind">
+    <select id="af-kind" onchange="apptPatientInfo()">
       <option value="booking" ${a && a.kind === "booking" ? "selected" : ""} ${!a && presetKind === "booking" ? "selected" : ""}>حجز جديد</option>
       <option value="followup" ${a && a.kind === "followup" ? "selected" : ""} ${!a && presetKind === "followup" ? "selected" : ""}>متابعة</option>
     </select>
+    <label class="f">نوع الإجراء</label>
+    <input id="af-proc" list="af-proc-list" value="${a ? esc(a.procedure || "") : ""}" placeholder="اكتبه بإيدك">
+    <datalist id="af-proc-list">${PROC_CHIPS.map(x => `<option value="${esc(x)}">`).join("")}<option value="متابعة تقويم"></datalist>
     <button class="fab gold" style="margin-top:18px" onclick="saveAppt('${id || ""}')">حفظ</button>`);
   fillPatientQuick("af");
   apptPatientInfo();
@@ -2389,6 +2394,13 @@ function apptPatientInfo() {
   const t = patientTotals(pid);
   const cs = DB.cases.filter(x => x.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const last = cs[0];
+  const kindEl = document.getElementById("af-kind");
+  const procEl = document.getElementById("af-proc");
+  if (kindEl && procEl && kindEl.value === "followup" && last && !procEl.value) {
+    let t2 = String(last.procedure || "").trim();
+    if (t2 && !/^متابعة/.test(t2)) t2 = "متابعة " + t2;
+    procEl.value = t2;
+  }
   box.innerHTML = `<div class="card" style="margin-top:10px;background:var(--gold-wash);border-color:var(--gold-soft)">
     <div class="stat" style="border-top:none;padding-top:0"><span>آخر زيارة</span><b>${last ? esc(last.procedure || "جلسة") + " · " + fmtDate(last.date) : "أول مرة"}</b></div>
     <div class="stat"><span>إجمالي العلاج</span><b>${money(t.total)}</b></div>
@@ -2405,6 +2417,9 @@ async function saveAppt(id) {
     time: document.getElementById("af-time").value || null,
     kind: document.getElementById("af-kind").value
   };
+  const procVal = document.getElementById("af-proc").value.trim();
+  if (HAS_APPT_PROC) row.procedure = procVal;
+  else if (procVal) alert("نوع الإجراء محتاج سطر تحديث قاعدة البيانات عشان يتخزن — الحجز هيتحفظ من غيره المرة دي.");
   const r = id ? await dbUpdate("appointments", id, row)
     : await dbInsert("appointments", { id: uuid(), done: false, created_at: new Date().toISOString(), ...row });
   if (!r.ok) { alert("حصلت مشكلة في حفظ المعاد"); return; }
