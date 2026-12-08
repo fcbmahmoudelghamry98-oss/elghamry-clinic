@@ -441,7 +441,7 @@
     <button class="btn ghost small" onclick="doLogout()">خروج</button>
   </header>
   <div id="net-banner">مفيش نت — التطبيق شغال من البيانات المحفوظة على الجهاز، وأي حاجة تتسجل هتترفع لوحدها لما النت يرجع</div>
-  <div id="sync-banner"></div>
+  <div id="sync-banner" onclick="showPendingDetails()"></div>
   <main id="main"></main>
   <nav class="bottom" id="bottom-nav"></nav>
 </div>
@@ -817,6 +817,17 @@ function applyStockLocal(mv, sign) {
   const d = (mv.direction === "in" ? 1 : -1) * num(mv.qty) * sign;
   it.qty = num(it.qty) + d;
 }
+function isAuthError(err) {
+  if (!err) return false;
+  const m = String(err.message || err.error_description || "");
+  return /jwt|jws|invalid token|not authenticated|unauthorized|invalid api key/i.test(m) || String(err.status) === "401" || String(err.code) === "PGRST301";
+}
+function saveErrText(r) {
+  const m = r && r.error ? String(r.error.message || r.error) : "";
+  if (r && r.error && isAuthError(r.error)) return "الجلسة انتهت على الجهاز ده — اعمل تسجيل خروج وسجّل دخولك من جديد والنت شغال مرة واحدة. اللي كتبته اتحفظ على الجهاز ومش هيضيع.";
+  if (r && r.queued) return "ما اترفعش للسيرفر" + (m ? " (" + m + ")" : "") + " — بس اتحفظ على الجهاز وهيبان عندك، وهيتزامن لما المشكلة تتحل";
+  return "حصلت مشكلة في الحفظ" + (m ? "\n" + m : "");
+}
 function isNetworkError(err) {
   if (navigator.onLine === false) return true;
   if (!err) return false;
@@ -864,28 +875,50 @@ async function commit(table, action, data) {
   if (!isOffline && navigator.onLine !== false) {
     const err = await tryRemote(op);
     if (!err) return { ok: true, queued: false };
-    if (!isNetworkError(err)) return { ok: false, error: err };
+    if (!isNetworkError(err)) {
+      if (String(err.code) === "23505") return { ok: true, queued: false };
+      applyLocal(op);
+      op.failed = true;
+      op.errMsg = String(err.message || err);
+      if (isAuthError(err)) op.authErr = true;
+      await idbPut("ops", op);
+      saveSnapshot();
+      await refreshPending();
+      return { ok: false, error: err, queued: true };
+    }
     setOffline(true);
   }
   applyLocal(op);
   await idbPut("ops", op);
+  saveSnapshot();
   await refreshPending();
   return { ok: true, queued: true };
 }
+let failedOpsCache = [];
 async function refreshPending() {
   const ops = await idbAll("ops");
   pendingCount = ops.length;
   pendingFailed = ops.filter(o => o.failed).length;
+  failedOpsCache = ops.filter(o => o.failed);
   const b = document.getElementById("sync-banner");
   if (!b) return;
   if (!pendingCount) { b.className = ""; b.textContent = ""; return; }
-  if (pendingFailed) {
+  if (failedOpsCache.some(o => o.authErr)) {
     b.className = "err show";
-    b.textContent = "فيه " + pendingFailed + " تعديل مش اترفع للسيرفر — افتح النت وحاول تاني، البيانات محفوظة على الجهاز";
+    b.textContent = "فيه تعديلات محفوظة على الجهاز ومستنية تسجيل الدخول — اعمل خروج وسجّل دخولك والنت شغال مرة واحدة وهيتزامنوا (دوس هنا للتفاصيل)";
+  } else if (pendingFailed) {
+    b.className = "err show";
+    b.textContent = "فيه " + pendingFailed + " تعديل مش اترفع للسيرفر — افتح النت وحاول تاني، البيانات محفوظة على الجهاز (دوس هنا للتفاصيل)";
   } else {
     b.className = "show";
     b.textContent = "فيه " + pendingCount + " تعديل محفوظ على الجهاز وهيتزامن لما النت يرجع";
   }
+}
+function showPendingDetails() {
+  if (!failedOpsCache.length) return;
+  const o = failedOpsCache[0];
+  if (o.authErr) { alert("التعديلات دي ما اترفعتش لأن جلسة الدخول على الجهاز ده انتهت.\nالحل: اعمل تسجيل خروج، وسجّل دخولك من جديد والنت شغال — مرة واحدة بس — وبعدها كل حاجة هتتزامن لوحدها والتطبيق هيفتح أوفلاين عادي من غير ما تحتاج تخرج."); return; }
+  alert("سبب آخر مشكلة في الرفع:\n" + (o.errMsg || "غير معروف") + "\n\nالبيانات محفوظة على الجهاز ومش هتضيع.");
 }
 async function flushOutbox() {
   if (navigator.onLine === false) return 0;
@@ -900,10 +933,16 @@ async function flushOutbox() {
       continue;
     }
     if (isNetworkError(err)) { setOffline(true); break; }
+    if (String(err.code) === "23505") {
+      await idbDel("ops", op.id);
+      if (op.fileKey) await idbDel("files", op.fileKey);
+      done++;
+      continue;
+    }
     op.failed = true;
     op.errMsg = String(err.message || "");
+    if (isAuthError(err)) { op.authErr = true; await idbPut("ops", op); break; }
     await idbPut("ops", op);
-    break;
   }
   await refreshPending();
   return done;
@@ -939,9 +978,15 @@ async function enterApp() {
     (me.email || "") + " · " + (isDoctor() ? "الدكتور" : "المساعدة");
   show("app");
   buildNav();
-  await loadAll();
+  try { await loadAll(); } catch (e) {
+    setOffline(true);
+    const snap = readSnapshot();
+    if (snap) DB = Object.assign(EMPTY_DB(), snap.db);
+    const ops = (await idbAll("ops")).sort((a, b) => a.seq - b.seq);
+    for (const op of ops) applyLocal(op);
+  }
   const flushed = await flushOutbox();
-  if (flushed) await loadAll();
+  if (flushed) { try { await loadAll(); } catch (e) { setOffline(true); } }
   await attachPendingPhotos();
   render();
   booted = true;
@@ -959,6 +1004,8 @@ async function enterOffline() {
   buildNav();
   const snap = readSnapshot();
   if (snap) DB = Object.assign(EMPTY_DB(), snap.db);
+  const ops = (await idbAll("ops")).sort((a, b) => a.seq - b.seq);
+  for (const op of ops) applyLocal(op);
   await refreshPending();
   await attachPendingPhotos();
   render();
@@ -1027,7 +1074,7 @@ async function loadAll() {
   DB = next;
   try { const { error } = await sb.from("inventory_items").select("is_low").limit(1); HAS_LOW = !error; } catch (e) { HAS_LOW = false; }
   try { const { error } = await sb.from("patients").select("address").limit(1); HAS_PATEXT = !error; } catch (e) { HAS_PATEXT = false; }
-  if (isDoctor()) {
+  {
     try {
       let rows = null;
       const v = await sb.from("cases_money").select("*");
@@ -1435,7 +1482,7 @@ async function savePay(pid) {
     procedure: "دفعة", account: 0, paid: amt, kind: "followup",
     created_at: new Date().toISOString()
   });
-  if (!r.ok) { alert("حصلت مشكلة في الحفظ"); return; }
+  if (!r.ok) { alert(saveErrText(r)); return; }
   if (r.queued) DB.cases.push({ id: uuid(), patient_id: pid, date: document.getElementById("pay-date").value || selDate, procedure: "دفعة", account: 0, paid: amt, kind: "followup" });
   closeModal();
   showToast("تم تسجيل الدفعة ✓");
@@ -1596,13 +1643,13 @@ function viewPatientDetail(id) {
     </div>
     ${body}
         <div class="card" style="margin-top:12px">
-      ${isDoctor() ? `<div class="sum3">
+      ${`<div class="sum3">
         <div><div class="lbl">إجمالي العلاج</div><div class="val">${money(t.total)}</div></div>
         <div><div class="lbl">مدفوع</div><div class="val green">${money(t.paid)}</div></div>
         <div><div class="lbl">متبقي</div><div class="val red">${money(t.rem)}</div></div>
       </div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="muted" style="text-align:left;margin-top:6px">اتدفع ${pct}% من قيمة العلاج${t.hasOrtho ? " · التقويم ليه حسابه لوحده" : ""}</div>` : ""}
+      <div class="muted" style="text-align:left;margin-top:6px">اتدفع ${pct}% من قيمة العلاج${t.hasOrtho ? " · التقويم ليه حسابه لوحده" : ""}</div>`}
       ${HAS_PATEXT && p.address ? `<div class="stat"><span>العنوان</span><b>${esc(p.address)}</b></div>` : ""}
       ${HAS_PATEXT ? `<div class="stat"><span>أدوية بياخدها</span><b>${p.medications ? esc(p.medications) : "لا يوجد"}</b></div>` : ""}
       <div class="actions"><button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
@@ -1969,7 +2016,7 @@ async function toggleLow(id) {
   if (!it) return;
   if (!HAS_LOW) { alert("زرار «ناقص» محتاج تشغيل سطر تحديث قاعدة البيانات الأول في Supabase."); return; }
   const r = await dbUpdate("inventory_items", id, { is_low: !it.is_low });
-  if (!r.ok) { alert("حصلت مشكلة في الحفظ"); return; }
+  if (!r.ok) { alert(saveErrText(r)); return; }
   await refresh();
 }
 function viewCart() {
@@ -2478,7 +2525,7 @@ async function savePatient(id) {
   }
   const r = id ? await dbUpdate("patients", id, row)
     : await dbInsert("patients", { id: uuid(), created_at: new Date().toISOString(), ...row });
-  if (!r.ok) { alert("حصلت مشكلة في الحفظ، حاول تاني"); return; }
+  if (!r.ok) { alert(saveErrText(r)); return; }
   if (r.queued) {
     if (id) { const p = DB.patients.find(x => x.id === id); if (p) Object.assign(p, row); }
     else DB.patients.push({ id: uuid(), created_at: new Date().toISOString(), ...row });
@@ -2681,7 +2728,7 @@ async function saveExpense(id) {
   };
   const r = id ? await dbUpdate("expenses", id, row)
     : await dbInsert("expenses", { id: uuid(), created_at: new Date().toISOString(), ...row });
-  if (!r.ok) { alert("حصلت مشكلة في الحفظ"); return; }
+  if (!r.ok) { alert(saveErrText(r)); return; }
   closeModal();
   await refresh();
 }
@@ -2813,7 +2860,7 @@ async function saveAddToOrder() {
   const q = num(document.getElementById("ao-qty").value);
   if (!id || q <= 0) { alert("اختار الصنف واكتب كمية"); return; }
   const r = await dbUpdate("inventory_items", id, { order_qty: q });
-  if (!r.ok) { alert("حصلت مشكلة في الحفظ"); return; }
+  if (!r.ok) { alert(saveErrText(r)); return; }
   closeModal();
   await refresh();
 }
@@ -2970,10 +3017,16 @@ window.addEventListener("online", async () => {
 window.addEventListener("offline", () => { setOffline(true); });
 (async function init() {
   if (NEEDS_SETUP) { show("setup-screen"); return; }
+  const cached0 = readCachedUser();
+  if (navigator.onLine === false && cached0 && readSnapshot()) { await enterOffline(); return; }
   try {
-    const { data } = await sb.auth.getSession();
+    const res = await Promise.race([
+      sb.auth.getSession(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 6000))
+    ]);
+    const data = res && res.data;
     if (data && data.session) { me = data.session.user; await enterApp(); return; }
-  } catch (e) { /* مفيش نت */ }
+  } catch (e) { /* مفيش نت أو الجلسة خلصت */ }
   const cached = readCachedUser();
   if (cached) {
     document.getElementById("auth-sub").textContent = "عندك بيانات محفوظة على الجهاز — تقدر تفتح من غير نت";
