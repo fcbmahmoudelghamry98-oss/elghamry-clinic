@@ -1479,7 +1479,7 @@ function caseCard(c, inPatient) {
     </div>
     ${ph.length ? `<div class="thumbs" onclick="event.stopPropagation()">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
     <div class="actions" onclick="event.stopPropagation()">
-      ${isDoctor() && patientTotals(p.id).rem > 0 ? `<button class="btn small" onclick="payForm('${p.id}')">+ دفعة</button>` : ""}
+      ${patientTotals(p.id).rem > 0 ? `<button class="btn small" onclick="payForm('${p.id}')">+ دفعة</button>` : ""}
       <button class="btn ghost small" onclick="caseForm('${c.id}')">تعديل</button>
       <button class="btn danger small" onclick="delCase('${c.id}')">حذف</button>
     </div>
@@ -2404,11 +2404,11 @@ function caseForm(id) {
       <option value="__other__">أخرى (اكتبها)…</option>
     </select>
     <input id="cf-proc-other" class="hidden" placeholder="اكتب الإجراء" style="margin-top:8px">
-    ${isDoctor() ? `<div class="grid3" style="margin-top:12px">
+    ${`<div class="grid3" style="margin-top:12px">
       <div><label class="f">السعر</label><div class="bigfield"><input id="cf-account" type="number" inputmode="decimal" value="${c ? num(c.account) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المدفوع</label><div class="bigfield goldline"><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المتبقي</label><div class="bigfield"><div class="v red" id="cf-rem">${c ? money(caseRemaining(c)) : money(0)}</div></div></div>
-    </div>` : ""}
+    </div>`}
     <div class="card darkcard" style="margin-top:12px">
       <div class="toggle">
         <div>
@@ -2474,9 +2474,11 @@ async function saveCase(id) {
       : document.getElementById("cf-proc").value.trim(),
     kind: document.getElementById("cf-kind").value
   };
-  if (isDoctor()) {
-    row.account = num(document.getElementById("cf-account").value);
-    row.paid = num(document.getElementById("cf-paid").value);
+  const accEl = document.getElementById("cf-account");
+  const paidEl = document.getElementById("cf-paid");
+  if (accEl && paidEl) {
+    row.account = num(accEl.value);
+    row.paid = num(paidEl.value);
   } else if (!id) {
     row.account = 0;
     row.paid = 0;
