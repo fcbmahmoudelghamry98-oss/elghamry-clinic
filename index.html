@@ -1726,6 +1726,7 @@ function viewPatientDetail(id) {
       </div>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <div class="muted" style="text-align:left;margin-top:6px">اتدفع ${pct}% من قيمة العلاج${t.hasOrtho ? " · التقويم ليه حسابه لوحده" : ""}</div>`}
+      ${orthoStripHtml(p.id)}
       ${HAS_PATEXT && p.address ? `<div class="stat"><span>العنوان</span><b>${esc(p.address)}</b></div>` : ""}
       ${HAS_PATEXT ? `<div class="stat"><span>أدوية بياخدها</span><b>${p.medications ? esc(p.medications) : "لا يوجد"}</b></div>` : ""}
       <div class="actions"><button class="btn ghost small" onclick="patientForm('${p.id}')">تعديل البيانات</button></div>
