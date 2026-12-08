@@ -2706,7 +2706,18 @@ async function delOrthoPay(id) {
   await refresh();
 }
 function orthoVisitForm(oid) {
+  const o = DB.ortho.find(x => x.id === oid);
+  const lastVisit = DB.ovisits.filter(v => v.ortho_case_id === oid)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const info = o ? `<div class="card" style="background:var(--gold-wash);border-color:var(--gold-soft)">
+    <div class="stat" style="border-top:none;padding-top:0"><span>آخر زيارة</span><b>${lastVisit ? fmtDate(lastVisit.date) + (lastVisit.note ? " · " + esc(lastVisit.note) : "") : "أول زيارة متابعة"}</b></div>
+    <div class="stat"><span>إجمالي العلاج</span><b>${money(o.total_price)}</b></div>
+    <div class="stat"><span>دفع لحد دلوقتي</span><b style="color:var(--ok)">${money(orthoPaid(o))}</b></div>
+    <div class="stat"><span>باقي عليه</span><b style="color:var(--due)">${money(orthoRemaining(o))}</b></div>
+    ${num(o.monthly) ? `<div class="stat"><span>القسط الشهري</span><b>${money(o.monthly)}</b></div>` : ""}
+  </div>` : "";
   openModal(`${modalHead("زيارة شد / متابعة")}
+    ${info}
     <label class="f">التاريخ</label>
     <input id="ovf-date" type="date" value="${selDate}">
     <div class="grid2">
@@ -2720,6 +2731,8 @@ function orthoVisitForm(oid) {
     </datalist>
     <label class="f">ملاحظة</label>
     <textarea id="ovf-note" rows="2" placeholder="مثال: شد الأسلاك، تغيير المطاط..."></textarea>
+    <label class="f">دفعة النهاردة (اختياري)</label>
+    <input id="ovf-pay" type="number" inputmode="decimal">
     <button class="fab gold" style="margin-top:16px" onclick="saveOrthoVisit('${oid}')">حفظ الزيارة</button>`);
 }
 async function saveOrthoVisit(oid) {
@@ -2733,6 +2746,14 @@ async function saveOrthoVisit(oid) {
     note: [wires, noteTxt].filter(Boolean).join(" — "), created_at: new Date().toISOString()
   });
   if (!r.ok) { alert("حصلت مشكلة في حفظ الزيارة"); return; }
+  const payAmt = num(document.getElementById("ovf-pay").value);
+  if (payAmt > 0) {
+    await dbInsert("ortho_payments", {
+      id: uuid(), ortho_case_id: oid,
+      date: document.getElementById("ovf-date").value || selDate,
+      amount: payAmt, created_at: new Date().toISOString()
+    });
+  }
   closeModal();
   await refresh();
 }
