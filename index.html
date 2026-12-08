@@ -1398,7 +1398,7 @@ function caseCard(c, inPatient) {
       <div class="grow">
         ${inPatient
           ? `<b style="font-size:15.5px">${esc(c.procedure || "جلسة")}</b>`
-          : `<b style="font-size:16px">${esc(p.name)}</b>
+          : `<b style="font-size:16px;cursor:pointer" onclick="event.stopPropagation();openPatient('${p.id}')">${esc(p.name)}</b>
              <div style="font-size:14px">${esc(c.procedure || "")}</div>`}
         <div class="muted">${c.kind === "new" ? "حالة جديدة" : "متابعة"} · دفع ${money(c.paid)}${mat ? " · مواد " + money(mat) : ""}</div>
       </div>
