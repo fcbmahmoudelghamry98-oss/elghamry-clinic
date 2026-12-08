@@ -1753,6 +1753,17 @@ function viewExpenses() {
   const list = DB.expenses.filter(e => e.date >= start && e.date <= end);
   const label = expMonth.toLocaleDateString(AR, { month: "long", year: "numeric" });
   let h = pageHead(label, "المصاريف", logoMark());
+  if (!isDoctor()) {
+    const mine = list.filter(e => e.created_by && me && e.created_by === me.id);
+    const myTotal = mine.reduce((s, e) => s + num(e.amount), 0);
+    h += `<div class="card darkcard">
+      <div class="muted">إجمالي المصاريف اللي سجلتيها الشهر ده</div>
+      <div class="big">${money(myTotal)}</div>
+      <div class="cols">
+        <div><div class="lbl">عدد البنود</div><b>${mine.length} بند</b></div>
+      </div>
+    </div>`;
+  }
   if (isDoctor()) {
     const total = list.reduce((s, e) => s + num(e.amount), 0);
     const cats = {};
@@ -2758,7 +2769,7 @@ async function saveExpense(id) {
     note: document.getElementById("ef-note").value.trim()
   };
   const r = id ? await dbUpdate("expenses", id, row)
-    : await dbInsert("expenses", { id: uuid(), created_at: new Date().toISOString(), ...row });
+    : await dbInsert("expenses", { id: uuid(), created_at: new Date().toISOString(), created_by: me ? me.id : null, ...row });
   if (!r.ok) { alert(saveErrText(r)); return; }
   closeModal();
   await refresh();
