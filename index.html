@@ -2518,7 +2518,7 @@ function orthoBannerHtml(p) {
   const os = DB.ortho.filter(o => o.patient_id === p.id).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
   if (!os.length) return "";
   const o = os[0];
-  return `<div onclick="openOrtho('${o.id}')" style="cursor:pointer;background:#E4EEE1;border:1px solid #BFD3B8;border-radius:12px;padding:10px 12px;margin-top:10px"><b style="color:#3E6B34">تقويم</b> · إجمالي ${money(o.total_price)} · دفع ${money(orthoPaid(o))} · <b style="color:var(--due)">باقي ${money(orthoRemaining(o))}</b><div class="muted" style="margin-top:2px">دوس هنا لعرض ملف التقويم والصور</div></div>`;
+  return `<div onclick="openOrtho('${o.id}')" style="cursor:pointer;background:#E4EEE1;border:1px solid #BFD3B8;border-radius:12px;padding:10px 12px;margin-top:10px"><b style="color:#3E6B34">الحالة ليها تقويم</b><div class="muted" style="margin-top:2px">دوس هنا لعرض ملف التقويم والصور</div></div>`;
 }
 function cfPatientInfo() {
   const box = document.getElementById("cf-pinfo");
