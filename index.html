@@ -1370,12 +1370,20 @@ function viewCases() {
   let h = pageHead(fmtDate(selDate), title, "");
   h += weekStripHtml();
   h += daySummaryHtml();
-  h += `<div class="grid2" style="margin-top:12px">
+  if (selDate > todayISO()) {
+    h += `<div style="margin-top:12px">
+      <button class="darkpill" style="justify-content:center;padding:13px;width:100%" onclick="apptForm()"><span class="plus">+</span> حجز</button>
+    </div>`;
+  } else {
+    h += `<div class="grid2" style="margin-top:12px">
       <button class="goldpill" style="justify-content:center;padding:13px" onclick="caseForm()"><span class="plus">+</span> إضافة مريض</button>
       <button class="darkpill" style="justify-content:center;padding:13px" onclick="apptForm()"><span class="plus">+</span> حجز</button>
     </div>`;
+  }
   h += `<h2 class="sec"><span>حالات اليوم · ${dayCases.length}</span></h2>`;
-  h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «إضافة مريض» لما أول حالة تيجي</div>';
+  h += dayCases.length ? dayCases.map(c => caseCard(c, false)).join("") : (selDate > todayISO()
+    ? '<div class="card muted">اليوم ده لسه مجاش — مفيش حالات، تقدر تحجز بس من زرار «حجز»</div>'
+    : '<div class="card muted">لا توجد حالات مسجلة في اليوم ده — دوس «إضافة مريض» لما أول حالة تيجي</div>');
   h += `<button class="btn ghost" style="width:100%;margin-top:14px" onclick="toggleAppts()">حجوزات النهاردة · ${appts.length} ${apptsOpen ? "▲" : "▼"}</button>`;
   if (apptsOpen) {
     const came = appts.filter(a => a.done).length;
