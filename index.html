@@ -1248,7 +1248,7 @@ function pickPatient(prefix, id) {
   document.getElementById(prefix + "-patient").value = id;
   document.getElementById(prefix + "-psearch").value = p.name;
   document.getElementById(prefix + "-presults").innerHTML = "";
-  if (prefix === "cf") { cfPatientInfo(); cfFollowAutofill(); cfProcInput(); }
+  if (prefix === "cf") { cfPatientInfo(); cfFollowAutofill(); cfProcInput(); cfNoteBoxSync(); }
   else if (prefix === "af") { fillPatientQuick(prefix); apptPatientInfo(); }
   else fillPatientQuick(prefix);
 }
@@ -2477,6 +2477,10 @@ function caseForm(id) {
       <div><label class="f">المدفوع</label><div class="bigfield goldline"><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المتبقي</label><div class="bigfield"><div class="v red" id="cf-rem">${c ? money(caseRemaining(c)) : money(0)}</div></div></div>
     </div>`}
+    <div id="cf-note-box" class="hidden" style="margin-top:12px">
+      <label class="f">إيه اللي اتعمل في متابعة التقويم دي؟</label>
+      <input id="cf-note" placeholder="اكتب اللي اتعمل — غيّرت سلك، شدّيت، ركّبت…">
+    </div>
     <div class="card darkcard" style="margin-top:12px">
       <div class="toggle">
         <div>
@@ -2575,8 +2579,18 @@ function cfFollowAutofill() {
     }
   }
 }
-function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); }
+function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); cfNoteBoxSync(); }
+function cfNoteBoxSync() {
+  const box = document.getElementById("cf-note-box");
+  if (!box) return;
+  const proc = ((document.getElementById("cf-proc") || {}).value || "").trim();
+  const sel = document.getElementById("cf-patient");
+  const pid = sel ? sel.value : "";
+  const hasOrtho = !!pid && DB.ortho.some(o => o.patient_id === pid);
+  box.classList.toggle("hidden", !(hasOrtho && (proc === "تقويم" || proc === "متابعة تقويم")));
+}
 function cfProcInput() {
+  cfNoteBoxSync();
   const proc = document.getElementById("cf-proc");
   const sel = document.getElementById("cf-patient");
   if (!proc || !sel || !sel.value) return;
@@ -2627,7 +2641,7 @@ async function saveCase(id) {
     const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
     if (myOrtho.length) {
       const oc = myOrtho[0];
-      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, upper_wire: "", lower_wire: "", note: "", created_at: new Date().toISOString() });
+      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, upper_wire: "", lower_wire: "", note: ((document.getElementById("cf-note") || {}).value || "").trim(), created_at: new Date().toISOString() });
       if (!rv.ok) { alert(saveErrText(rv)); return; }
       if (num(row.paid) > 0) {
         const rp = await dbInsert("ortho_payments", { id: uuid(), ortho_case_id: oc.id, date: row.date, amount: num(row.paid), created_at: new Date().toISOString() });
