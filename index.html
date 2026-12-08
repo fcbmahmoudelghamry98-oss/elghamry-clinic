@@ -320,12 +320,12 @@
   .stk .sn { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; }
   .stk input { width: 74px; padding: 7px; text-align: center; border-radius: 11px; }
   /* ===== خريطة الأسنان ===== */
-  .arch { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 10px 9px 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
-  .arch .arch-lbl { font-size: 11.5px; font-weight: 800; color: var(--muted); text-align: center; margin-bottom: 7px; }
+  .arch { background: #8E8E8E; border: 1px solid #7A7A7A; border-radius: 20px; padding: 10px 9px 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .arch .arch-lbl { font-size: 11.5px; font-weight: 800; color: #F5F1E6; text-align: center; margin-bottom: 7px; }
   .jawrow { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
   .toothcell { background: none; border: none; padding: 1px 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .toothcell svg { width: 100%; height: auto; display: block; }
-  .toothcell .tnum { font-size: 8.5px; font-weight: 800; color: var(--muted); line-height: 1; }
+  .toothcell .tnum { font-size: 9px; font-weight: 800; color: #191919; line-height: 1; }
   .toothcell:active svg { transform: scale(.92); }
   .legendteeth .c-caries { background: #F3D9B8; color: #7A4A21; }
   .legendteeth .c-filled { background: #B9CCE6; color: #2E4A72; }
@@ -2088,46 +2088,65 @@ const TOOTH_CONDITIONS = [
   { key: "implant", label: "زراعة", letter: "ز", cls: "c-implant" },
   { key: "missing", label: "مفقود / خلع", letter: "✕", cls: "c-missing" }
 ];
-const TOOTH_PATHS = {
-  incisor: "M10 4 H30 Q35 4 34.6 12 Q34.3 19 30.5 25.5 Q27.5 31 26 39 Q24.8 47 22.8 51.5 Q21.5 54 20 54 Q18.5 54 17.2 51.5 Q15.2 47 14 39 Q12.5 31 9.5 25.5 Q5.7 19 5.4 12 Q5 4 10 4 Z",
-  canine: "M11 9 Q16 9 20 2.5 Q24 9 29 9 Q34 9 33.6 16 Q33.2 22 29.5 28 Q26.5 33.5 25 41 Q23.8 48 22.4 52 Q21.3 54 20 54 Q18.7 54 17.6 52 Q16.2 48 15 41 Q13.5 33.5 10.5 28 Q6.8 22 6.4 16 Q6 9 11 9 Z",
-  premolar: "M9 6 Q14 2.5 20 6.5 Q26 2.5 31 6 Q35.5 6 35 14 Q34.6 20.5 31 26.5 Q28 32 26.8 39 L25.5 50 Q25 53 23 52.6 Q20.8 52.2 20 47 Q19.2 52.2 17 52.6 Q15 53 14.5 50 L13.2 39 Q12 32 9 26.5 Q5.4 20.5 5 14 Q4.5 6 9 6 Z",
-  molar: "M6 7 Q10 3 14.5 6.5 Q20 3 25.5 6.5 Q30 3 34 7 Q37 10 36.4 17 Q36 23 32.5 28.5 Q30 32.5 29.6 39 L29 50.5 Q28.7 53.5 26.4 53 Q24.3 52.6 23.8 48 L22.5 38.5 Q21.8 35 20 35 Q18.2 35 17.5 38.5 L16.2 48 Q15.7 52.6 13.6 53 Q11.3 53.5 11 50.5 L10.4 39 Q10 32.5 7.5 28.5 Q4 23 3.6 17 Q3 10 6 7 Z",
-  implant: "M15 3 H25 Q27 3 26.6 7 L26 10 L28 12.5 L25.8 14.5 L28 17 L25.8 19 L28 21.5 L25.8 23.5 L26.2 30 Q25.8 42 21.5 51 Q20.6 53 20 53 Q19.4 53 18.5 51 Q14.2 42 13.8 30 L14.2 23.5 L12 21.5 L14.2 19 L12 17 L14.2 14.5 L12 12.5 L14 10 L13.4 7 Q13 3 15 3 Z"
+const TOOTH_ART = {
+  upper: {
+    central: { crown: "M15 40 H33 Q36 40 35.6 47 Q35.3 53 33 57 Q31 60 27.5 59.5 L24 61 L20.5 59.5 Q17 60 15 57 Q12.7 53 12.4 47 Q12 40 15 40 Z",
+      roots: "M15 40 H33 Q32 28 30 17 Q28 7 26.3 2.8 Q25.4 1 24 1 Q22.6 1 21.7 2.8 Q20 7 18 17 Q16 28 15 40 Z", canals: "M24 38 V11" },
+    lateral: { crown: "M18 40 H30 Q32.5 40 32 46.5 Q31.6 52 29.5 55.5 Q28 58 24 58 Q20 58 18.5 55.5 Q16.4 52 16 46.5 Q15.5 40 18 40 Z",
+      roots: "M18 40 H30 Q29.5 29 28 19 Q26.5 9 25.3 3.5 Q24.7 1.5 24 1.5 Q23.3 1.5 22.7 3.5 Q21.5 9 20 19 Q18.5 29 18 40 Z", canals: "M24 38 V12" },
+    canine: { crown: "M17 38 H31 Q34 38 33.6 44.5 Q33.2 50 30.5 54 Q28 57.5 24 62.5 Q20 57.5 17.5 54 Q14.8 50 14.4 44.5 Q14 38 17 38 Z",
+      roots: "M17 38 H31 Q30.2 27 28.4 16.5 Q26.8 7 25.4 2.8 Q24.8 1 24 1 Q23.2 1 22.6 2.8 Q21.2 7 19.6 16.5 Q17.8 27 17 38 Z", canals: "M24 36 V10" },
+    premolar: { crown: "M15.5 40 H32.5 Q35.2 40 34.8 46 Q34.4 51.5 32 55 H16 Q13.6 51.5 13.2 46 Q12.8 40 15.5 40 Z",
+      roots: "M15.5 40 H32.5 Q32 30 31.2 19.5 L30.4 6.5 Q30.1 3.2 28.2 3.8 Q26.5 4.3 26.1 9.5 L25.5 20 Q25.2 24 24 24 Q22.8 24 22.5 20 L21.9 9.5 Q21.5 4.3 19.8 3.8 Q17.9 3.2 17.6 6.5 L16.8 19.5 Q16 30 15.5 40 Z", canals: "M20 38 V13 M28 38 V13" },
+    molar: { crown: "M11 40 H37 Q39.8 40 39.2 47 Q38.7 53 36 56.5 H12 Q9.3 53 8.8 47 Q8.2 40 11 40 Z",
+      roots: "M11 40 H37 Q36 30 35.5 20 L35 7 Q34.7 3.5 32.6 4 Q30.8 4.5 30.3 10 L29.8 22 Q29.5 26 28 26 Q26.8 26 26.3 21 L25.8 8 Q25.5 2 24 2 Q22.5 2 22.2 8 L21.7 21 Q21.4 26 20 26 Q18.5 26 18.2 22 L17.7 10 Q17.2 4.5 15.4 4 Q13.3 3.5 13 7 L12.5 20 Q12 30 11 40 Z", canals: "M16.5 38 V14 M24 38 V9 M31.5 38 V14" }
+  },
+  lower: {
+    central: { crown: "M17 4 H31 Q34 4 33.5 10 Q33.2 16 31 20 H17 Q14.8 16 14.5 10 Q14 4 17 4 Z",
+      roots: "M17 20 H31 Q30.2 31 28.8 41 Q27.2 52 25.8 58.5 Q25.2 61 24 61 Q22.8 61 22.2 58.5 Q20.8 52 19.2 41 Q17.8 31 17 20 Z", canals: "M24 22 V50" },
+    lateral: { crown: "M15 4 H33 Q36 4 35.5 10.5 Q35 16.5 32.5 20.5 H15.5 Q13 16.5 12.5 10.5 Q12 4 15 4 Z",
+      roots: "M15.5 20.5 H32.5 Q31.5 32 29.8 42 Q28 54 26 60 Q25 62.5 24 62.5 Q23 62.5 22 60 Q20 54 18.2 42 Q16.5 32 15.5 20.5 Z", canals: "M24 23 V52" },
+    canine: { crown: "M17 10 Q20.5 10 24 3.5 Q27.5 10 31 10 Q34 10 33.6 16.5 Q33.2 21 31.5 24 H16.5 Q14.8 21 14.4 16.5 Q14 10 17 10 Z",
+      roots: "M16.5 24 H31.5 Q30.8 35 29.2 45 Q27.6 55 26 60.5 Q25.3 62.5 24 62.5 Q22.7 62.5 22 60.5 Q20.4 55 18.8 45 Q17.2 35 16.5 24 Z", canals: "M24 26 V52" },
+    premolar: { crown: "M15 6.5 Q19 3.5 24 6.5 Q29 3.5 33 6.5 Q36 9.5 35.2 15 Q34.6 20 32.5 23 H15.5 Q13.4 20 12.8 15 Q12 9.5 15 6.5 Z",
+      roots: "M15.5 23 H32.5 Q31.5 35 29.5 45 Q27.8 54 26 59.5 Q25.2 62 24 62 Q22.8 62 22 59.5 Q20.2 54 18.5 45 Q16.5 35 15.5 23 Z", canals: "M24 25 V50" },
+    molar: { crown: "M10 7 Q14 3 19 6.2 Q24 3 29 6.2 Q34 3 38 7 Q40.2 11.5 38.8 17.5 Q37.9 21.5 35.5 24 H12.5 Q10.1 21.5 9.2 17.5 Q7.8 11.5 10 7 Z",
+      roots: "M12.5 24 H35.5 Q34.8 34 34.2 44 L33.6 58 Q33.4 61.5 31 61 Q28.9 60.7 28.3 56 L27 42 Q26.5 37 24 37 Q21.5 37 21 42 L19.7 56 Q19.1 60.7 17 61 Q14.6 61.5 14.4 58 L13.8 44 Q13.2 34 12.5 24 Z", canals: "M18.5 26 V49 M29.5 26 V49" }
+  },
+  implant: "M19 4 H29 Q31.5 4 31 9 L30.4 13 L32.6 15.5 L30.2 17.8 L32.6 20.3 L30.2 22.6 L32.6 25.1 L30.2 27.4 L30.8 36 Q30.2 50 25.4 60 Q24.7 62 24 62 Q23.3 62 22.6 60 Q17.8 50 17.2 36 L17.8 27.4 L15.4 25.1 L17.8 22.6 L15.4 20.3 L17.8 17.8 L15.4 15.5 L17.6 13 L17 9 Q16.5 4 19 4 Z"
 };
 function toothConds(rec) {
   return rec && rec.condition ? String(rec.condition).split(",").map(x => x.trim()).filter(Boolean) : [];
 }
 function toothType(t) {
   const pos = t % 10;
-  if (pos <= 2) return "incisor";
+  if (pos === 1) return "central";
+  if (pos === 2) return "lateral";
   if (pos === 3) return "canine";
   if (pos <= 5) return "premolar";
   return "molar";
 }
 function toothSvg(t, conds, upper) {
-  const type = toothType(t);
-  const flip = upper ? ' transform="translate(0 54) scale(1 -1)"' : "";
+  const art = TOOTH_ART[upper ? "upper" : "lower"][toothType(t)];
   const has = k => conds.includes(k);
   let inner = "";
   if (has("implant")) {
-    inner = `<path d="${TOOTH_PATHS.implant}" fill="#A9C6D8" stroke="#7E9DB2" stroke-width="1.4"/>`;
+    inner = `<path d="${TOOTH_ART.implant}" fill="#2F4A73" stroke="#22365A" stroke-width="1.3"/>`;
   } else if (has("missing")) {
-    inner = `<path d="${TOOTH_PATHS[type]}" fill="#ECE8DE" stroke="#C9C2AE" stroke-width="1.4"/>` +
-      `<path d="M8 7 L32 47 M32 7 L8 47" stroke="#C0392B" stroke-width="3" stroke-linecap="round"/>`;
+    inner = `<path d="${art.roots}" fill="#C9C9C9" stroke="#A3A3A3" stroke-width="1.2"/><path d="${art.crown}" fill="#C9C9C9" stroke="#A3A3A3" stroke-width="1.2"/>` +
+      `<path d="M7 5 L41 59 M41 5 L7 59" stroke="#C0392B" stroke-width="3.4" stroke-linecap="round"/>`;
   } else {
-    let fill = "#FCFAF5";
-    if (has("crown")) fill = "#E79B9B";
-    else if (has("filled")) fill = "#8FB4E2";
-    else if (has("caries")) fill = "#D8B28C";
-    inner = `<path d="${TOOTH_PATHS[type]}" fill="${fill}" stroke="#C9C2AE" stroke-width="1.4"/>`;
-    if (has("caries") && (has("crown") || has("filled"))) inner += `<ellipse cx="20" cy="11" rx="6" ry="3.6" fill="#7A4A21"/>`;
-    if (has("root")) inner += type === "molar"
-      ? `<path d="M14.5 9 V40 M25.5 9 V40" stroke="#6D4C8C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
-      : `<path d="M20 9 V42" stroke="#6D4C8C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-    if (has("fracture")) inner += `<path d="M14 3 L19 11 L15.5 17 L21 25" stroke="#8A5A16" stroke-width="1.8" fill="none"/>`;
+    let crownFill = "url(#toothGrad)";
+    if (has("crown")) crownFill = "url(#pinkGrad)";
+    else if (has("filled")) crownFill = "url(#blueGrad)";
+    inner = `<path d="${art.roots}" fill="url(#toothGrad)" stroke="#A79F8D" stroke-width="1.2"/>` +
+      `<path d="${art.crown}" fill="${crownFill}" stroke="#A79F8D" stroke-width="1.2"/>`;
+    if (has("caries")) inner += `<ellipse cx="24" cy="${upper ? 48 : 13}" rx="6" ry="3.4" fill="#6E4520" opacity="0.85"/>`;
+    if (has("root")) inner += `<path d="${art.canals}" stroke="#50327E" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    if (has("fracture")) inner += `<path d="${upper ? "M18 44 L23 50 L20 54 L25 59" : "M18 6 L23 11 L20 15 L25 20"}" stroke="#7A4A12" stroke-width="1.7" fill="none"/>` +
+      `<text x="37" y="${upper ? 61 : 11}" font-size="9" font-weight="800" fill="#C0392B">Fx</text>`;
   }
-  return `<svg viewBox="0 0 40 54" aria-hidden="true"><g${flip}>${inner}</g></svg>`;
+  return `<svg viewBox="0 0 48 64" aria-hidden="true">${inner}</svg>`;
 }
 function jawRow(pid, teeth, upper) {
   return teeth.map(t => {
@@ -2145,7 +2164,12 @@ function dentalChartHtml(pid) {
   const marked = DB.teeth.filter(t => t.patient_id === pid && t.condition);
   const byKey = {};
   marked.forEach(t => { toothConds(t).forEach(k => { byKey[k] = (byKey[k] || 0) + 1; }); });
-  return `<div class="muted" style="margin-bottom:8px">اضغط على أي سِنة عشان تختار حالتها</div>
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="toothGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D8D2C2"/></linearGradient>
+      <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E93D6"/><stop offset="1" stop-color="#33549E"/></linearGradient>
+      <linearGradient id="pinkGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0BCBC"/><stop offset="1" stop-color="#D38383"/></linearGradient>
+    </defs></svg>
+    <div class="muted" style="margin-bottom:8px">اضغط على أي سِنة عشان تختار حالتها</div>
     ${MISSING.tooth_records ? '<div class="ok-note">جدول خريطة الأسنان لسه مااتعملش في قاعدة البيانات — شغّل <b>inventory-migration.sql</b> في Supabase.</div>' : ""}
     <div class="arch"><div class="arch-lbl">الفك العلوي</div>
       <div class="jawrow">${jawRow(pid, upperR.concat(upperL), true)}</div>
