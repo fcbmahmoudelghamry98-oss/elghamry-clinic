@@ -320,13 +320,13 @@
   .stk .sn { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; }
   .stk input { width: 74px; padding: 7px; text-align: center; border-radius: 11px; }
   /* ===== خريطة الأسنان ===== */
-  .arch { background: #8E8E8E; border: 1px solid #7A7A7A; border-radius: 20px; padding: 10px 9px 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .arch { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 10px 9px 12px; margin-bottom: 10px; box-shadow: var(--shadow); }
   .arch .arch-lbl { font-size: 11.5px; font-weight: 800; color: #F5F1E6; text-align: center; margin-bottom: 7px; }
   .jawrow { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; direction: ltr; }
   .toothcell { background: none; border: none; padding: 1px 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .toothcell svg { width: 100%; height: auto; display: block; }
   .toothcell .tnum { font-size: 9px; font-weight: 800; color: #191919; line-height: 1; }
-  .toothcell.midstart { border-left: 2px solid rgba(25,25,25,.5); }
+  .toothcell.midstart { border-left: 2.5px solid #222; }
   .toothcell:active svg { transform: scale(.92); }
   .legendteeth .c-caries { background: #F3D9B8; color: #7A4A21; }
   .legendteeth .c-filled { background: #B9CCE6; color: #2E4A72; }
@@ -2137,11 +2137,11 @@ function toothSvg(t, conds, upper) {
     inner = `<path d="${art.roots}" fill="#C9C9C9" stroke="#A3A3A3" stroke-width="1.2"/><path d="${art.crown}" fill="#C9C9C9" stroke="#A3A3A3" stroke-width="1.2"/>` +
       `<path d="M7 5 L41 59 M41 5 L7 59" stroke="#C0392B" stroke-width="3.4" stroke-linecap="round"/>`;
   } else {
-    let crownFill = "url(#toothGrad)";
+    let crownFill = "#FFFFFF";
     if (has("crown")) crownFill = "url(#pinkGrad)";
     else if (has("filled")) crownFill = "url(#blueGrad)";
-    inner = `<path d="${art.roots}" fill="url(#toothGrad)" stroke="#A79F8D" stroke-width="1.2"/>` +
-      `<path d="${art.crown}" fill="${crownFill}" stroke="#A79F8D" stroke-width="1.2"/>`;
+    inner = `<path d="${art.roots}" fill="#FFFFFF" stroke="#3F3F3F" stroke-width="1.3"/>` +
+      `<path d="${art.crown}" fill="${crownFill}" stroke="#3F3F3F" stroke-width="1.3"/>`;
     if (has("caries")) inner += `<ellipse cx="24" cy="${upper ? 48 : 13}" rx="6" ry="3.4" fill="#6E4520" opacity="0.85"/>`;
     if (has("root")) inner += `<path d="${art.canals}" stroke="#50327E" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
     if (has("fracture")) inner += `<path d="${upper ? "M18 44 L23 50 L20 54 L25 59" : "M18 6 L23 11 L20 15 L25 20"}" stroke="#7A4A12" stroke-width="1.7" fill="none"/>` +
@@ -2173,10 +2173,9 @@ function dentalChartHtml(pid) {
     </defs></svg>
     <div class="muted" style="margin-bottom:8px">اضغط على أي سِنة عشان تختار حالتها</div>
     ${MISSING.tooth_records ? '<div class="ok-note">جدول خريطة الأسنان لسه مااتعملش في قاعدة البيانات — شغّل <b>inventory-migration.sql</b> في Supabase.</div>' : ""}
-    <div class="arch"><div class="arch-lbl">الفك العلوي</div>
+    <div class="arch">
       <div class="jawrow">${jawRow(pid, upperR.concat(upperL), true)}</div>
-    </div>
-    <div class="arch"><div class="arch-lbl">الفك السفلي</div>
+      <div style="border-top:2.5px solid #222;margin:4px -3px"></div>
       <div class="jawrow">${jawRow(pid, lowerR.concat(lowerL), false)}</div>
     </div>
     <div class="card">
