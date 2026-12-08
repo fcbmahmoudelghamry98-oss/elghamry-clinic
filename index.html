@@ -1543,6 +1543,12 @@ function lastVisitText(pid) {
   const cs = DB.cases.filter(c => c.patient_id === pid).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return cs.length ? "آخر زيارة " + fmtDateShort(cs[0].date) : "أول زيارة";
 }
+function lastActivityDate(pid) {
+  let d = "";
+  DB.cases.forEach(c => { if (c.patient_id === pid && String(c.date) > d) d = String(c.date); });
+  DB.ortho.forEach(o => { if (o.patient_id === pid && String(o.start_date) > d) d = String(o.start_date); });
+  return d;
+}
 function hasPatientFile(pid) {
   return DB.cases.some(c => c.patient_id === pid) || DB.ortho.some(o => o.patient_id === pid);
 }
@@ -1556,6 +1562,11 @@ function viewPatients() {
     const limit = isoOf(addDays(new Date(), 14));
     list = list.filter(p => DB.appointments.some(a => a.patient_id === p.id && !a.done && a.date >= todayISO() && a.date <= limit));
   }
+  list.sort((a, b) => {
+    const da = lastActivityDate(a.id), db = lastActivityDate(b.id);
+    if (da !== db) return db.localeCompare(da);
+    return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+  });
   let h = pageHead(DB.patients.filter(p => hasPatientFile(p.id)).length + " مريض في العيادة", "المرضى", logoMark());
   h += `<input id="patsearch" placeholder="ابحث بالاسم أو الكود أو الموبايل" value="${esc(patientSearch)}"
       oninput="patientSearch=this.value;render();keepFocus()" style="background:#fff">`;
