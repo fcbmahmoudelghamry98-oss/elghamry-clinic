@@ -1482,8 +1482,8 @@ function viewPatients() {
     list = list.filter(p => DB.appointments.some(a => a.patient_id === p.id && !a.done && a.date >= todayISO() && a.date <= limit));
   }
   let h = pageHead(DB.patients.filter(p => hasPatientFile(p.id)).length + " مريض في العيادة", "المرضى", avatar(shortDocName() || "د", true));
-  h += `<input placeholder="ابحث بالاسم أو الكود أو الموبايل" value="${esc(patientSearch)}"
-      oninput="patientSearch=this.value;render();keepFocus(this)" style="background:#fff">`;
+  h += `<input id="patsearch" placeholder="ابحث بالاسم أو الكود أو الموبايل" value="${esc(patientSearch)}"
+      oninput="patientSearch=this.value;render();keepFocus()" style="background:#fff">`;
   h += `<div class="filters">
     ${[["all", "الكل"], ["due", "عليه متبقي"], ["soon", "متابعة قريبة"]]
       .map(([k, l]) => `<button class="${patientFilter === k ? "on" : ""}" onclick="patientFilter='${k}';render()">${l}</button>`).join("")}
@@ -1507,8 +1507,9 @@ function viewPatients() {
   h += `<button class="floatbtn" onclick="patientForm()"><span>+</span> إضافة مريض</button>`;
   return h;
 }
-function keepFocus(el) {
-  const v = el.value; el.focus(); el.setSelectionRange(v.length, v.length);
+function keepFocus() {
+  const n = document.getElementById("patsearch");
+  if (n) { const v = n.value; n.focus(); try { n.setSelectionRange(v.length, v.length); } catch (e) {} }
 }
 function openPatient(id) { openPatientId = id; openOrthoId = null; openItemId = null; patientTab = "teeth"; const _p = DB.patients.find(x => x.id === id); chartMode = (_p && _p.age && Number(_p.age) < 13) ? "prim" : "perm"; render(); }
 function setChartMode(m) { chartMode = m; render(); }
