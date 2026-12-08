@@ -1248,7 +1248,7 @@ function pickPatient(prefix, id) {
   document.getElementById(prefix + "-patient").value = id;
   document.getElementById(prefix + "-psearch").value = p.name;
   document.getElementById(prefix + "-presults").innerHTML = "";
-  if (prefix === "cf") { cfPatientInfo(); cfFollowAutofill(); }
+  if (prefix === "cf") { cfPatientInfo(); cfFollowAutofill(); cfProcInput(); }
   else if (prefix === "af") { fillPatientQuick(prefix); apptPatientInfo(); }
   else fillPatientQuick(prefix);
 }
@@ -2468,8 +2468,8 @@ function caseForm(id) {
     </div>
     <label class="f">نوع الإجراء</label>
     <div style="display:flex;gap:8px">
-      <input id="cf-proc" list="cf-proc-list" value="${esc(procVal)}" placeholder="اكتب نوع الإجراء بإيدك" style="flex:1">
-      <button type="button" onclick="document.getElementById('cf-proc').value='تقويم'" style="background:#E4EEE1;color:#3E6B34;border:1px solid #BFD3B8;border-radius:12px;padding:0 16px;font-weight:800;white-space:nowrap">تقويم</button>
+      <input id="cf-proc" list="cf-proc-list" value="${esc(procVal)}" placeholder="اكتب نوع الإجراء بإيدك" style="flex:1" oninput="cfProcInput()">
+      <button type="button" onclick="document.getElementById('cf-proc').value='تقويم';cfProcInput()" style="background:#E4EEE1;color:#3E6B34;border:1px solid #BFD3B8;border-radius:12px;padding:0 16px;font-weight:800;white-space:nowrap">تقويم</button>
     </div>
     <datalist id="cf-proc-list">${PROC_CHIPS.map(p => `<option value="${esc(p)}">`).join("")}</datalist>
     ${`<div class="grid3" style="margin-top:12px">
@@ -2576,6 +2576,20 @@ function cfFollowAutofill() {
   }
 }
 function cfKindChange() { cfPatientInfo(); cfFollowAutofill(); }
+function cfProcInput() {
+  const proc = document.getElementById("cf-proc");
+  const sel = document.getElementById("cf-patient");
+  if (!proc || !sel || !sel.value) return;
+  if (proc.value.trim() !== "تقويم") return;
+  const os = DB.ortho.filter(o => o.patient_id === sel.value).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+  if (!os.length) return;
+  const accEl = document.getElementById("cf-account");
+  if (accEl && !num(accEl.value) && num(os[0].total_price) > 0) {
+    accEl.value = os[0].total_price;
+    window._cfCarry = { total: num(os[0].total_price), remBase: orthoRemaining(os[0]) };
+    updateCaseNet();
+  }
+}
 function toggleFollow(btn) {
   btn.classList.toggle("on");
   document.getElementById("cf-appt-box").classList.toggle("hidden", !btn.classList.contains("on"));
@@ -2609,7 +2623,7 @@ async function saveCase(id) {
     row.account = 0;
     row.paid = 0;
   }
-  if (!id && row.kind === "followup" && (row.procedure === "متابعة تقويم" || row.procedure === "تقويم")) {
+  if (!id && (row.procedure === "متابعة تقويم" || (row.procedure === "تقويم" && (row.kind === "followup" || DB.ortho.some(o => o.patient_id === pid))))) {
     const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
     if (myOrtho.length) {
       const oc = myOrtho[0];
