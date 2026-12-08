@@ -2053,6 +2053,8 @@ function showToast(msg) {
 async function setCartQty(id, q) {
   const r = await dbUpdate("inventory_items", id, { cart_qty: q > 0 ? q : null });
   if (!r.ok) { alert(saveErrText(r)); return false; }
+  const it = DB.items.find(i => i.id === id);
+  if (it) it.cart_qty = q > 0 ? q : null;
   syncCartFromDB();
   return true;
 }
@@ -2068,13 +2070,16 @@ async function cartRemove(id) { if (await setCartQty(id, 0)) render(); }
 async function addLowToCart() {
   let added = 0;
   for (const i of lowStockItems()) {
-    if (!cartMap[i.id]) { const r = await dbUpdate("inventory_items", i.id, { cart_qty: Math.max(1, num(i.order_qty) || 1) }); if (r.ok) added++; }
+    if (!cartMap[i.id]) { const r = await dbUpdate("inventory_items", i.id, { cart_qty: Math.max(1, num(i.order_qty) || 1) }); if (r.ok) { i.cart_qty = Math.max(1, num(i.order_qty) || 1); added++; } }
   }
   syncCartFromDB(); render();
   if (added) showToast("تمت إضافة " + added + " صنف لسلة الطلبات ✓");
 }
 async function clearCart() {
-  for (const id of Object.keys(cartMap)) await dbUpdate("inventory_items", id, { cart_qty: null });
+  for (const id of Object.keys(cartMap)) {
+    const r = await dbUpdate("inventory_items", id, { cart_qty: null });
+    if (r.ok) { const it = DB.items.find(i => i.id === id); if (it) it.cart_qty = null; }
+  }
   syncCartFromDB(); render();
 }
 function openCart() { invCart = true; invCatId = null; invShort = false; invStock = false; openItemId = null; render(); }
