@@ -1369,7 +1369,7 @@ function viewCases() {
   const title = isDoctor() && shortDocName() ? "أهلاً دكتور " + shortDocName() : "أهلاً";
   let h = pageHead(fmtDate(selDate), title, "");
   h += weekStripHtml();
-  if (isDoctor()) h += daySummaryHtml();
+  h += daySummaryHtml();
   h += `<div class="grid2" style="margin-top:12px">
       <button class="goldpill" style="justify-content:center;padding:13px" onclick="caseForm()"><span class="plus">+</span> إضافة مريض</button>
       <button class="darkpill" style="justify-content:center;padding:13px" onclick="apptForm()"><span class="plus">+</span> حجز</button>
