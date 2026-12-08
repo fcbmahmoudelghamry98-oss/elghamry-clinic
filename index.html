@@ -1512,6 +1512,7 @@ function expenseCard(e) {
       <div class="grow">
         <b style="font-size:15.5px">${esc(e.item || "")}</b>
         <div><span class="chip pre">${esc(expCategory(e.item))}</span></div>
+        ${e.note ? `<div class="muted" style="font-size:13px;margin-top:3px">${esc(e.note)}</div>` : ""}
       </div>
       <div class="amt"><b>${money(e.amount)}</b></div>
     </div>
@@ -2739,6 +2740,8 @@ function expenseForm(id) {
     <label class="f">البند</label>
     <select id="ef-item" onchange="expCatChange()">${expCatOptions(sel)}<option value="__new__">+ أضف بند جديد بنفسك…</option></select>
     <input id="ef-item-new" class="hidden" placeholder="اكتب اسم البند الجديد" style="margin-top:8px">
+    <label class="f">ملاحظات</label>
+    <input id="ef-note" value="${e ? esc(e.note || "") : ""}">
     <button class="fab gold" style="margin-top:16px" onclick="saveExpense('${id || ""}')">حفظ</button>`);
 }
 async function saveExpense(id) {
@@ -2751,7 +2754,8 @@ async function saveExpense(id) {
   const row = {
     date: document.getElementById("ef-date").value || selDate,
     item,
-    amount: num(document.getElementById("ef-amount").value)
+    amount: num(document.getElementById("ef-amount").value),
+    note: document.getElementById("ef-note").value.trim()
   };
   const r = id ? await dbUpdate("expenses", id, row)
     : await dbInsert("expenses", { id: uuid(), created_at: new Date().toISOString(), ...row });
