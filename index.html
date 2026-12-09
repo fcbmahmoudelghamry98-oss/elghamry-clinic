@@ -2608,6 +2608,8 @@ function caseForm(id) {
       <label class="f">إيه اللي اتعمل في متابعة التقويم دي؟</label>
       <input id="cf-note" placeholder="اكتب اللي اتعمل — غيّرت سلك، شدّيت، ركّبت…">
     </div>
+    ${c ? "" : `<div id="cf-extra-procs"></div>
+    <button type="button" class="btn ghost" style="width:100%;margin-top:12px" onclick="addProcGroup()">+ إجراء تاني في نفس الزيارة</button>`}
     <div class="card darkcard" style="margin-top:12px">
       <div class="toggle">
         <div>
@@ -2758,6 +2760,102 @@ function updateCaseNet() {
     remEl.textContent = (carry && acc === carry.total) ? money(Math.max(0, carry.remBase - paid)) : money(acc - paid - oldp);
   }
 }
+function addProcGroup() {
+  const wrap = document.getElementById("cf-extra-procs");
+  if (!wrap) return;
+  const div = document.createElement("div");
+  div.className = "cf-xgroup";
+  div.style.cssText = "margin-top:14px;border-top:1px dashed #C9BBA0;padding-top:12px";
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <label class="f">نوع الإجراء (إضافي)</label>
+      <button type="button" class="btn ghost small" onclick="this.closest('.cf-xgroup').remove()">حذف الإجراء</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <input class="xg-proc" list="cf-proc-list" placeholder="اكتب نوع الإجراء بإيدك" style="flex:1" oninput="xgSync(this)">
+      <button type="button" onclick="var i=this.previousElementSibling;i.value='تقويم';xgSync(i)" style="background:#E4EEE1;color:#3E6B34;border:1px solid #BFD3B8;border-radius:12px;padding:0 16px;font-weight:800;white-space:nowrap">تقويم</button>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div><label class="f">السعر</label><div class="bigfield"><input class="xg-account" type="number" inputmode="decimal" style="border:none;padding:0;font-weight:800;font-size:16px"></div></div>
+      <div><label class="f">المدفوع</label><div class="bigfield goldline"><input class="xg-paid" type="number" inputmode="decimal" style="border:none;padding:0;font-weight:800;font-size:16px"></div></div>
+    </div>
+    <div class="xg-oldpaid-box hidden" style="margin-top:12px">
+      <label class="f">حساب قديم — دفعات دفعتها قبل كده (بتتخصم من الباقي بس، ومش بتتحسب في دخل النهاردة)</label>
+      <div class="bigfield"><input class="xg-oldpaid" type="number" inputmode="decimal" style="border:none;padding:0;font-weight:800;font-size:16px"></div>
+    </div>
+    <div class="xg-note-box hidden" style="margin-top:12px">
+      <label class="f">إيه اللي اتعمل في متابعة التقويم دي؟</label>
+      <input class="xg-note" placeholder="اكتب اللي اتعمل — غيّرت سلك، شدّيت، ركّبت…">
+    </div>`;
+  wrap.appendChild(div);
+}
+function xgSync(input) {
+  const g = input.closest(".cf-xgroup");
+  if (!g) return;
+  const proc = (input.value || "").trim();
+  const isOrtho = proc === "تقويم" || proc === "متابعة تقويم";
+  const ob = g.querySelector(".xg-oldpaid-box");
+  if (ob) ob.classList.toggle("hidden", !isOrtho);
+  const nb = g.querySelector(".xg-note-box");
+  if (nb) nb.classList.toggle("hidden", !isOrtho);
+}
+function collectExtraGroups() {
+  return Array.from(document.querySelectorAll(".cf-xgroup")).map(g => ({
+    procedure: ((g.querySelector(".xg-proc") || {}).value || "").trim(),
+    account: num((g.querySelector(".xg-account") || {}).value),
+    paid: num((g.querySelector(".xg-paid") || {}).value),
+    oldPaid: num((g.querySelector(".xg-oldpaid") || {}).value),
+    note: ((g.querySelector(".xg-note") || {}).value || "").trim()
+  })).filter(x => x.procedure);
+}
+async function saveOneProc(pid, row, noteText, oldPaidVal) {
+  if (row.procedure === "متابعة تقويم" || (row.procedure === "تقويم" && (row.kind === "followup" || DB.ortho.some(o => o.patient_id === pid)))) {
+    const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+    if (myOrtho.length) {
+      const oc = myOrtho[0];
+      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, upper_wire: "", lower_wire: "", note: noteText || "", created_at: new Date().toISOString() });
+      if (!rv.ok) { alert(saveErrText(rv)); return { ok: false }; }
+      if (num(row.paid) > 0) {
+        const rp = await dbInsert("ortho_payments", { id: uuid(), ortho_case_id: oc.id, date: row.date, amount: num(row.paid), created_at: new Date().toISOString() });
+        if (!rp.ok) { alert(saveErrText(rp)); return { ok: false }; }
+      }
+      return { ok: true, caseId: null };
+    }
+  }
+  if (row.procedure === "تقويم" || row.procedure === "متابعة تقويم") {
+    if (num(oldPaidVal) > 0 && !HAS_OLD) { alert("بند الحساب القديم محتاج تشغيل سطر تحديث قاعدة البيانات الأول في Supabase — الحالة ما اتحفظتش، شغّل السطر وحاول تاني."); return { ok: false }; }
+    const orow = { id: uuid(), patient_id: pid, start_date: row.date, total_price: num(row.account), down_payment: num(row.paid), monthly: 0, notes: "", created_at: new Date().toISOString() };
+    if (HAS_OLD) orow.old_paid = num(oldPaidVal);
+    const r = await dbInsert("ortho_cases", orow);
+    if (!r.ok) { alert(saveErrText(r)); return { ok: false }; }
+    if (!DB.ortho.some(o => o.id === orow.id)) DB.ortho.push(orow);
+    return { ok: true, caseId: null };
+  }
+  const caseId = uuid();
+  const r = await dbInsert("cases", { id: caseId, created_at: new Date().toISOString(), ...row });
+  if (!r.ok) { alert("حصلت مشكلة في حفظ الحالة"); return { ok: false }; }
+  return { ok: true, caseId };
+}
+async function saveCaseMulti(pid, row1, extras) {
+  const groups = [{ procedure: row1.procedure, account: row1.account, paid: row1.paid, oldPaid: num((document.getElementById("cf-oldpaid") || {}).value), note: ((document.getElementById("cf-note") || {}).value || "").trim() }].concat(extras);
+  let firstCaseId = null;
+  for (const g of groups) {
+    const row = { patient_id: pid, date: row1.date, procedure: g.procedure, kind: row1.kind, account: g.account, paid: g.paid };
+    const res = await saveOneProc(pid, row, g.note, g.oldPaid);
+    if (!res.ok) return;
+    if (res.caseId && !firstCaseId) firstCaseId = res.caseId;
+  }
+  const files = document.getElementById("cf-photos").files;
+  if (files && files.length && firstCaseId) await uploadPhotos(firstCaseId, files);
+  const sw = document.getElementById("cf-appt-sw");
+  if (sw && sw.classList.contains("on")) {
+    await dbInsert("appointments", { id: uuid(), patient_id: pid, date: document.getElementById("cf-apptdate").value || selDate, time: document.getElementById("cf-appttime").value || null, kind: "followup", done: false, created_at: new Date().toISOString() });
+  }
+  closeModal();
+  await refresh();
+  patientTab = "sessions";
+  openPatient(pid);
+}
 async function saveCase(id) {
   const pid = await resolvePatient("cf");
   if (!pid) return;
@@ -2777,6 +2875,10 @@ async function saveCase(id) {
   } else if (!id) {
     row.account = 0;
     row.paid = 0;
+  }
+  if (!id) {
+    const extras = collectExtraGroups();
+    if (extras.length) { await saveCaseMulti(pid, row, extras); return; }
   }
   if (!id && (row.procedure === "متابعة تقويم" || (row.procedure === "تقويم" && (row.kind === "followup" || DB.ortho.some(o => o.patient_id === pid))))) {
     const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
