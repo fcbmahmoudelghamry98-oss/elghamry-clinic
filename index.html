@@ -1372,6 +1372,30 @@ function findPatientByName(name) {
   if (!n) return null;
   return DB.patients.find(p => normTxt(p.name).replace(/\s+/g, " ").trim() === n) || null;
 }
+function normPhone(x) {
+  let d = String(x || "").replace(/\D/g, "");
+  if (d.length === 12 && d.indexOf("20") === 0) d = "0" + d.slice(2);
+  if (d.length > 11) d = d.slice(d.length - 11);
+  return d;
+}
+function findPatientDupIn(list, name, phone) {
+  const n = normTxt(name).replace(/\s+/g, " ").trim();
+  const ph = normPhone(phone);
+  if (n) { const byName = (list || []).find(p => normTxt(p.name).replace(/\s+/g, " ").trim() === n); if (byName) return { p: byName, by: "name" }; }
+  if (ph && ph.length >= 10) { const byPhone = (list || []).find(p => normPhone(p.phone) === ph); if (byPhone) return { p: byPhone, by: "phone" }; }
+  return null;
+}
+async function findPatientDupFresh(name, phone) {
+  const hit = findPatientDupIn(DB.patients, name, phone);
+  if (hit) return hit;
+  if (sb && navigator.onLine !== false) {
+    try {
+      const { data, error } = await sb.from("patients").select("id,name,phone");
+      if (!error && data) { const h2 = findPatientDupIn(data, name, phone); if (h2) return h2; }
+    } catch (e) {}
+  }
+  return null;
+}
 async function resolvePatient(prefix) {
   const sel = document.getElementById(prefix + "-patient");
   if (sel && sel.value) {
@@ -1391,9 +1415,13 @@ async function resolvePatient(prefix) {
   }
   const name = (document.getElementById(prefix + "-qname") || {}).value || "";
   if (!name.trim()) { alert("اختر مريضاً أو اكتب اسم مريض جديد"); return null; }
-  const dup = findPatientByName(name);
-  if (dup) { alert("المريض ده مسجل قبل كده بنفس الاسم — هستخدم ملفه الموجود"); return dup.id; }
   const phone = (document.getElementById(prefix + "-qphone") || {}).value || "";
+  const hit = await findPatientDupFresh(name, phone);
+  if (hit) {
+    if (hit.by === "phone") alert("رقم التليفون ده مسجل قبل كده باسم «" + hit.p.name + "» — هستخدم ملفه الموجود");
+    else alert("المريض ده مسجل قبل كده بنفس الاسم — هستخدم ملفه الموجود");
+    return hit.p.id;
+  }
   const age = (document.getElementById(prefix + "-qage") || {}).value || "";
   const row = {
     id: uuid(), name: name.trim(), phone: phone.trim(),
@@ -1402,6 +1430,7 @@ async function resolvePatient(prefix) {
   const r = await dbInsert("patients", row);
   if (!r.ok) { alert("حصلت مشكلة في إضافة المريض"); return null; }
   if (r.queued) applyLocal({ table: "patients", action: "insert", row });
+  else if (!DB.patients.some(p => p.id === row.id)) DB.patients.push({ ...row });
   return row.id;
 }
 /* ============ صفحة النهاردة ============ */
@@ -2893,8 +2922,12 @@ async function savePatient(id) {
   const name = document.getElementById("pf-name").value.trim();
   if (!name) { alert("اكتب اسم المريض"); return; }
   if (!id) {
-    const dup = findPatientByName(name);
-    if (dup) { alert("فيه مريض مسجل بنفس الاسم ده — مش هيتعمل ملف تاني"); closeModal(); openPatient(dup.id); return; }
+    const hit = await findPatientDupFresh(name, document.getElementById("pf-phone").value);
+    if (hit) {
+      if (hit.by === "phone") alert("رقم التليفون ده مسجل قبل كده باسم «" + hit.p.name + "» — مش هيتعمل ملف تاني");
+      else alert("فيه مريض مسجل بنفس الاسم ده — مش هيتعمل ملف تاني");
+      closeModal(); openPatient(hit.p.id); return;
+    }
   }
   const row = {
     name,
@@ -2905,13 +2938,14 @@ async function savePatient(id) {
     row.address = document.getElementById("pf-address").value.trim();
     row.medications = document.getElementById("pf-meds").value.trim();
   }
+  const newRow = id ? null : { id: uuid(), created_at: new Date().toISOString(), ...row };
   const r = id ? await dbUpdate("patients", id, row)
-    : await dbInsert("patients", { id: uuid(), created_at: new Date().toISOString(), ...row });
+    : await dbInsert("patients", newRow);
   if (!r.ok) { alert(saveErrText(r)); return; }
   if (r.queued) {
     if (id) { const p = DB.patients.find(x => x.id === id); if (p) Object.assign(p, row); }
-    else DB.patients.push({ id: uuid(), created_at: new Date().toISOString(), ...row });
-  }
+    else DB.patients.push({ ...newRow });
+  } else if (!id && !DB.patients.some(p => p.id === newRow.id)) DB.patients.push({ ...newRow });
   closeModal();
   await refresh();
 }
