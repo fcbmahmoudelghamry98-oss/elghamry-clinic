@@ -1907,6 +1907,13 @@ function viewOrthoDetail(id) {
       <div class="stat"><span>القسط الشهري</span><b>${money(o.monthly)}</b></div>
       ${o.notes ? `<div class="muted" style="margin-top:6px">${esc(o.notes)}</div>` : ""}
     </div>
+    <div class="card" style="margin-top:10px">
+      <label class="f">إيه اللي اتعمل النهاردة؟</label>
+      <div style="display:flex;gap:8px">
+        <input id="ov-today-note" placeholder="اكتب اللي اتعمل — تركيب، شد، تغيير مطاط…" style="flex:1">
+        <button class="btn gold" onclick="saveOrthoTodayNote('${o.id}')">حفظ</button>
+      </div>
+    </div>
     <h2 class="sec"><span>صور الحالة (${oph.length})</span></h2>
     <div class="card">
       ${oph.length ? `<div class="thumbs">${oph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" onclick="viewOrthoPhoto('${x.id}')"><button class="del" onclick="delOrthoPhoto('${x.id}')">✕</button></span>`).join("")}</div>` : '<div class="muted">لا توجد صور لسه</div>'}
@@ -3172,7 +3179,7 @@ function orthoVisitForm(oid) {
   openModal(`${modalHead("زيارة شد / متابعة")}
     ${info}
     <label class="f">التاريخ</label>
-    <input id="ovf-date" type="date" value="${selDate}">
+    <input id="ovf-date" type="date" value="${todayISO()}">
     <div class="grid2">
       <div><label class="f">الواير العلوي</label><input id="ovf-upper" list="wireSizes" placeholder="مثال: 0.016"></div>
       <div><label class="f">الواير السفلي</label><input id="ovf-lower" list="wireSizes" placeholder="مثال: 0.014"></div>
@@ -3209,6 +3216,15 @@ async function saveOrthoVisit(oid) {
   }
   closeModal();
   await refresh();
+}
+async function saveOrthoTodayNote(oid) {
+  const el = document.getElementById("ov-today-note");
+  const txt = el ? (el.value || "").trim() : "";
+  if (!txt) { alert("اكتب اللي اتعمل الأول"); return; }
+  const r = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oid, date: todayISO(), upper_wire: "", lower_wire: "", note: txt, created_at: new Date().toISOString() });
+  if (!r.ok) { alert(saveErrText(r)); return; }
+  await refresh();
+  openOrtho(oid);
 }
 async function delOrthoVisit(id) {
   if (!confirm("حذف الزيارة دي؟")) return;
