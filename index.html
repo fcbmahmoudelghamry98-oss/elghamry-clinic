@@ -1802,7 +1802,7 @@ function viewPatientDetail(id) {
         ${dateChip(v.date)}
         <div class="grow"><b>${esc(v.note || "زيارة شد ومتابعة")}</b><div class="muted">تقويم الأسنان</div></div>
       </div>
-      <div class="actions"><button class="btn danger small" onclick="delOrthoVisit('${v.id}')">حذف الزيارة</button></div>
+      <div class="actions"><button class="btn small" onclick="orthoVisitEditForm('${v.id}')">تعديل</button><button class="btn danger small" onclick="delOrthoVisit('${v.id}')">حذف الزيارة</button></div>
     </div>`).join("");
     body = `${(rows || "") + ((ortho.length || cs.length || visits.length || upcoming.length) ? "" : '<div class="card muted">لا توجد جلسات لسه</div>')}
       <button class="fab gold" onclick="caseFormFor('${p.id}')">+ جلسة جديدة</button>
@@ -1930,7 +1930,7 @@ function viewOrthoDetail(id) {
     ${visits.length ? visits.map(x => `<div class="card">
         <div class="row"><b>${fmtDateShort(x.date)}</b></div>
         <div>${esc(x.note || "")}</div>
-        <div class="actions"><button class="btn danger small" onclick="delOrthoVisit('${x.id}')">حذف الزيارة</button></div>
+        <div class="actions"><button class="btn small" onclick="orthoVisitEditForm('${x.id}')">تعديل</button><button class="btn danger small" onclick="delOrthoVisit('${x.id}')">حذف الزيارة</button></div>
       </div>`).join("") : '<div class="card muted">لا توجد زيارات مسجلة</div>'}
     <button class="btn ghost" style="width:100%" onclick="orthoVisitForm('${o.id}')">+ زيارة شد / متابعة</button>
     <div style="height:12px"></div>
@@ -3189,8 +3189,8 @@ function orthoVisitForm(oid) {
       <option value="0.018"></option><option value="0.020"></option><option value="0.016×0.022"></option>
       <option value="0.017×0.025"></option><option value="0.019×0.025"></option>
     </datalist>
-    <label class="f">ملاحظة</label>
-    <textarea id="ovf-note" rows="2" placeholder="مثال: شد الأسلاك، تغيير المطاط..."></textarea>
+    <label class="f">إيه اللي اتعمل؟</label>
+    <textarea id="ovf-note" rows="2" placeholder="مثال: لزقنا براكت واقعة، شد الأسلاك، تغيير المطاط…"></textarea>
     <label class="f">دفعة النهاردة (اختياري)</label>
     <input id="ovf-pay" type="number" inputmode="decimal">
     <button class="fab gold" style="margin-top:16px" onclick="saveOrthoVisit('${oid}')">حفظ الزيارة</button>`);
@@ -3225,6 +3225,38 @@ async function saveOrthoTodayNote(oid) {
   if (!r.ok) { alert(saveErrText(r)); return; }
   await refresh();
   openOrtho(oid);
+}
+function orthoVisitEditForm(vid) {
+  const v = DB.ovisits.find(x => x.id === vid);
+  if (!v) return;
+  openModal(`${modalHead("تعديل الزيارة")}
+    <label class="f">التاريخ</label>
+    <input id="ove-date" type="date" value="${v.date || ""}">
+    <div class="grid2">
+      <div><label class="f">الواير العلوي</label><input id="ove-upper" list="wireSizes" value="${esc(v.upper_wire || "")}"></div>
+      <div><label class="f">الواير السفلي</label><input id="ove-lower" list="wireSizes" value="${esc(v.lower_wire || "")}"></div>
+    </div>
+    <datalist id="wireSizes">
+      <option value="0.012"></option><option value="0.014"></option><option value="0.016"></option>
+      <option value="0.018"></option><option value="0.020"></option><option value="0.016×0.022"></option>
+      <option value="0.017×0.025"></option><option value="0.019×0.025"></option>
+    </datalist>
+    <label class="f">إيه اللي اتعمل؟</label>
+    <textarea id="ove-note" rows="2" placeholder="مثال: لزقنا براكت واقعة، شد الأسلاك…">${esc(v.note || "")}</textarea>
+    <button class="fab gold" style="margin-top:16px" onclick="saveOrthoVisitEdit('${v.id}')">حفظ التعديل</button>`);
+}
+async function saveOrthoVisitEdit(vid) {
+  const patch = {
+    date: document.getElementById("ove-date").value || todayISO(),
+    upper_wire: document.getElementById("ove-upper").value.trim(),
+    lower_wire: document.getElementById("ove-lower").value.trim(),
+    note: document.getElementById("ove-note").value.trim()
+  };
+  const r = await dbUpdate("ortho_visits", vid, patch);
+  if (!r.ok) { alert(saveErrText(r)); return; }
+  if (r.queued) applyLocally("ortho_visits", "update", { id: vid, ...patch });
+  closeModal();
+  await refresh();
 }
 async function delOrthoVisit(id) {
   if (!confirm("حذف الزيارة دي؟")) return;
