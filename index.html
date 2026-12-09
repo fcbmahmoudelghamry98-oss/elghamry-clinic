@@ -1712,7 +1712,7 @@ function viewPatients() {
   const q = patientSearch.trim();
   const nq = normTxt(q);
   const qwords = nq.split(/\s+/).filter(w => w.length >= 3);
-  let list = DB.patients
+  let list = DB.patients.filter(p => hasPatientFile(p.id))
     .filter(p => !q || normTxt(p.name).includes(nq) || normTxt(p.phone).includes(nq) || qwords.some(w => normTxt(p.name).includes(w)));
   if (patientFilter === "due") list = list.filter(p => patientTotals(p.id).rem > 0);
   else if (patientFilter === "soon") {
