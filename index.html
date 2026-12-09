@@ -428,6 +428,17 @@
   </div>
 </div>
 
+<!-- شاشة قفل البصمة -->
+<div id="lock-screen" class="center-screen hidden">
+  <div class="box">
+    <div style="font-size:54px">🔒</div>
+    <h1>نظام العيادة مقفول</h1>
+    <p class="muted">افتح بالبصمة عشان تكمل</p>
+    <button class="btn gold" style="width:100%;margin-top:8px" onclick="bioUnlockTap()">👆 افتح بالبصمة</button>
+    <button class="linkbtn" style="margin-top:10px;color:#DCC59A" onclick="bioFallback()">استخدم كلمة سر الحساب</button>
+  </div>
+</div>
+
 <!-- التطبيق -->
 <div id="app" class="hidden">
   <header class="top">
@@ -438,7 +449,10 @@
         <div class="who" id="who-line"></div>
       </div>
     </div>
-    <button class="btn ghost small" onclick="doLogout()">خروج</button>
+    <div style="display:flex;gap:6px">
+      <button class="btn ghost small" onclick="bioSheet()">🔒 البصمة</button>
+      <button class="btn ghost small" onclick="doLogout()">خروج</button>
+    </div>
   </header>
   <div id="net-banner">مفيش نت — التطبيق شغال من البيانات المحفوظة على الجهاز، وأي حاجة تتسجل هتترفع لوحدها لما النت يرجع</div>
   <div id="sync-banner" onclick="showPendingDetails()"></div>
@@ -977,7 +991,7 @@ async function dbDelete(table, rid) { return commit(table, "delete", { rid }); }
 
 /* ============ الدخول والحساب ============ */
 function show(id) {
-  ["setup-screen", "auth-screen", "app"].forEach(x => document.getElementById(x).classList.toggle("hidden", x !== id));
+  ["setup-screen", "auth-screen", "lock-screen", "app"].forEach(x => document.getElementById(x).classList.toggle("hidden", x !== id));
 }
 function authErr(msg) { document.getElementById("auth-err").textContent = msg || ""; }
 
@@ -991,6 +1005,7 @@ async function ensureProfile() {
   } catch (e) { /* offline */ }
 }
 async function enterApp() {
+  appUnlocked = true;
   await ensureProfile();
   document.getElementById("who-line").textContent =
     (me.email || "") + " · " + (isDoctor() ? "الدكتور" : "المساعدة");
@@ -1011,6 +1026,7 @@ async function enterApp() {
   saveSnapshot();
 }
 async function enterOffline() {
+  appUnlocked = true;
   const u = readCachedUser();
   if (!u) { authErr("مفيش بيانات محفوظة على الجهاز، لازم نت مرة واحدة الأول"); return; }
   me = { id: u.id, email: u.email };
@@ -1055,6 +1071,81 @@ async function doLogout() {
   try { await sb.auth.signOut(); } catch (e) {}
   location.reload();
 }
+
+/* ============ قفل التطبيق بالبصمة (على الجهاز ده) ============ */
+const LS_BIO = "clinic_biolock";
+let appUnlocked = false, pendingEnter = null, bioHiddenAt = 0;
+function bioSupported() { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create); }
+function bioSaved() { try { return JSON.parse(localStorage.getItem(LS_BIO) || "null"); } catch (e) { return null; } }
+function bioEnabled() { return !!bioSaved(); }
+function b64buf(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64buf(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); const bin = atob(s); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return arr.buffer; }
+async function bioEnroll() {
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    rp: { name: "عيادة الغمري" },
+    user: { id: new TextEncoder().encode(me && me.id ? me.id : "user"), name: me && me.email ? me.email : "user", displayName: "مستخدم نظام العيادة" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+    timeout: 60000
+  }});
+  if (!cred) throw new Error("no credential");
+  localStorage.setItem(LS_BIO, JSON.stringify({ credId: b64buf(cred.rawId) }));
+}
+async function bioVerify() {
+  const saved = bioSaved();
+  if (!saved) return true;
+  const assertion = await navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    allowCredentials: [{ type: "public-key", id: unb64buf(saved.credId) }],
+    userVerification: "required",
+    timeout: 60000
+  }});
+  return !!assertion;
+}
+async function gateEnter(fn) {
+  if (bioEnabled()) { pendingEnter = fn; appUnlocked = false; show("lock-screen"); return; }
+  appUnlocked = true;
+  await fn();
+}
+async function bioUnlockTap() {
+  try {
+    if (await bioVerify()) {
+      appUnlocked = true;
+      const fn = pendingEnter || enterApp;
+      pendingEnter = null;
+      await fn();
+    }
+  } catch (e) { alert("البصمة ما اتقرتش — حاول تاني"); }
+}
+async function bioFallback() {
+  try { await sb.auth.signOut(); } catch (e) {}
+  location.reload();
+}
+function bioSheet() {
+  const on = bioEnabled();
+  openModal(modalHead("🔒 قفل التطبيق بالبصمة") +
+    `<p class="muted" style="line-height:1.9">${bioSupported()
+      ? (on ? "القفل مفعّل على الجهاز ده — التطبيق هيطلب بصمتك كل ما يفتح."
+            : "فعّل القفل والتطبيق هيطلب بصمتك (أو قفل الشاشة) كل ما يفتح على الجهاز ده.")
+      : "المتصفح ده مش بيدعم البصمة."}</p>` +
+    (bioSupported()
+      ? (on ? `<button class="btn gold" style="width:100%" onclick="bioDisable()">إلغاء القفل من الجهاز ده</button>`
+            : `<button class="btn gold" style="width:100%" onclick="bioEnable()">تفعيل القفل بالبصمة</button>`)
+      : ""));
+}
+async function bioEnable() {
+  try { await bioEnroll(); closeModal(); alert("اتفعّل قفل البصمة 🔒"); }
+  catch (e) { alert("ما اتفعّلش — اتأكد إن بصمتك متسجلة في الموبايل"); }
+}
+function bioDisable() { localStorage.removeItem(LS_BIO); closeModal(); alert("اتلغى قفل البصمة من الجهاز ده"); }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { bioHiddenAt = Date.now(); return; }
+  if (bioHiddenAt && Date.now() - bioHiddenAt > 60000 && me && bioEnabled() && appUnlocked) {
+    pendingEnter = enterApp; appUnlocked = false; show("lock-screen");
+  }
+  bioHiddenAt = 0;
+});
 
 /* ============ تحميل البيانات ============ */
 const LOAD_DEFS = [
@@ -3319,14 +3410,14 @@ window.addEventListener("offline", () => { setOffline(true); });
 (async function init() {
   if (NEEDS_SETUP) { show("setup-screen"); return; }
   const cached0 = readCachedUser();
-  if (navigator.onLine === false && cached0 && readSnapshot()) { await enterOffline(); return; }
+  if (navigator.onLine === false && cached0 && readSnapshot()) { await gateEnter(enterOffline); return; }
   try {
     const res = await Promise.race([
       sb.auth.getSession(),
       new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 6000))
     ]);
     const data = res && res.data;
-    if (data && data.session) { me = data.session.user; await enterApp(); return; }
+    if (data && data.session) { me = data.session.user; await gateEnter(enterApp); return; }
   } catch (e) { /* مفيش نت أو الجلسة خلصت */ }
   const cached = readCachedUser();
   if (cached) {
