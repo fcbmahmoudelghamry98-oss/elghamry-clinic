@@ -878,12 +878,15 @@ async function tryRemote(op) {
         if (up.error) return up.error;
       }
       delete row.__pending;
+      if (op.table === "ortho_visits") { delete row.upper_wire; delete row.lower_wire; }
       const r = await sb.from(op.table).insert(row);
       if (r.error) return r.error;
       return null;
     }
     if (op.action === "update") {
-      const r = await sb.from(op.table).update(op.patch).eq("id", op.rid);
+      const patch = { ...op.patch };
+      if (op.table === "ortho_visits") { delete patch.upper_wire; delete patch.lower_wire; }
+      const r = await sb.from(op.table).update(patch).eq("id", op.rid);
       if (r.error) return r.error;
       return null;
     }
@@ -2819,7 +2822,7 @@ async function saveOneProc(pid, row, noteText, oldPaidVal) {
     const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
     if (myOrtho.length) {
       const oc = myOrtho[0];
-      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, upper_wire: "", lower_wire: "", note: noteText || "", created_at: new Date().toISOString() });
+      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, note: noteText || "", created_at: new Date().toISOString() });
       if (!rv.ok) { alert(saveErrText(rv)); return { ok: false }; }
       if (num(row.paid) > 0) {
         const rp = await dbInsert("ortho_payments", { id: uuid(), ortho_case_id: oc.id, date: row.date, amount: num(row.paid), created_at: new Date().toISOString() });
@@ -2835,7 +2838,7 @@ async function saveOneProc(pid, row, noteText, oldPaidVal) {
     const r = await dbInsert("ortho_cases", orow);
     if (!r.ok) { alert(saveErrText(r)); return { ok: false }; }
     if (!DB.ortho.some(o => o.id === orow.id)) DB.ortho.push(orow);
-    if (noteText) await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: orow.id, date: row.date, upper_wire: "", lower_wire: "", note: noteText, created_at: new Date().toISOString() });
+    if (noteText) await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: orow.id, date: row.date, note: noteText, created_at: new Date().toISOString() });
     return { ok: true, caseId: null };
   }
   const caseId = uuid();
@@ -2891,7 +2894,7 @@ async function saveCase(id) {
     const myOrtho = DB.ortho.filter(o => o.patient_id === pid).sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
     if (myOrtho.length) {
       const oc = myOrtho[0];
-      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, upper_wire: "", lower_wire: "", note: ((document.getElementById("cf-note") || {}).value || "").trim(), created_at: new Date().toISOString() });
+      const rv = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oc.id, date: row.date, note: ((document.getElementById("cf-note") || {}).value || "").trim(), created_at: new Date().toISOString() });
       if (!rv.ok) { alert(saveErrText(rv)); return; }
       if (num(row.paid) > 0) {
         const rp = await dbInsert("ortho_payments", { id: uuid(), ortho_case_id: oc.id, date: row.date, amount: num(row.paid), created_at: new Date().toISOString() });
@@ -2921,7 +2924,7 @@ async function saveCase(id) {
     const r = await dbInsert("ortho_cases", orow);
     if (!r.ok) { alert(saveErrText(r)); return; }
     const noteTxt = ((document.getElementById("cf-note") || {}).value || "").trim();
-    if (noteTxt) await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: orow.id, date: row.date, upper_wire: "", lower_wire: "", note: noteTxt, created_at: new Date().toISOString() });
+    if (noteTxt) await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: orow.id, date: row.date, note: noteTxt, created_at: new Date().toISOString() });
     const swx = document.getElementById("cf-appt-sw");
     if (swx && swx.classList.contains("on")) {
       await dbInsert("appointments", {
@@ -3223,7 +3226,7 @@ async function saveOrthoTodayNote(oid) {
   const el = document.getElementById("ov-today-note");
   const txt = el ? (el.value || "").trim() : "";
   if (!txt) { alert("اكتب اللي اتعمل الأول"); return; }
-  const r = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oid, date: todayISO(), upper_wire: "", lower_wire: "", note: txt, created_at: new Date().toISOString() });
+  const r = await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: oid, date: todayISO(), note: txt, created_at: new Date().toISOString() });
   if (!r.ok) { alert(saveErrText(r)); return; }
   await refresh();
   openOrtho(oid);
@@ -3248,11 +3251,14 @@ function orthoVisitEditForm(vid) {
     <button class="fab gold" style="margin-top:16px" onclick="saveOrthoVisitEdit('${v.id}')">حفظ التعديل</button>`);
 }
 async function saveOrthoVisitEdit(vid) {
+  const up = document.getElementById("ove-upper").value.trim();
+  const lo = document.getElementById("ove-lower").value.trim();
+  const wires = [up ? "واير علوي: " + up : "", lo ? "واير سفلي: " + lo : ""].filter(Boolean).join(" · ");
+  let noteTxt = document.getElementById("ove-note").value.trim();
+  if (wires && !noteTxt.includes(wires)) noteTxt = [wires, noteTxt].filter(Boolean).join(" — ");
   const patch = {
     date: document.getElementById("ove-date").value || todayISO(),
-    upper_wire: document.getElementById("ove-upper").value.trim(),
-    lower_wire: document.getElementById("ove-lower").value.trim(),
-    note: document.getElementById("ove-note").value.trim()
+    note: noteTxt
   };
   const r = await dbUpdate("ortho_visits", vid, patch);
   if (!r.ok) { alert(saveErrText(r)); return; }
