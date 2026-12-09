@@ -511,6 +511,7 @@ let invStock = false;
 let invCart = false;
 let HAS_LOW = false;
 let HAS_CART = false;
+let HAS_OLD = false;
 let HAS_PATEXT = false;
 let totalsMode = "daily";
 let totalsDate = todayISO();
@@ -573,7 +574,7 @@ function waLink(appt) {
 }
 function caseRemaining(c) { return num(c.account) - num(c.paid); }
 function orthoPaid(o) {
-  return num(o.down_payment) + DB.opay.filter(x => x.ortho_case_id === o.id).reduce((s, x) => s + num(x.amount), 0);
+  return num(o.down_payment) + num(o.old_paid) + DB.opay.filter(x => x.ortho_case_id === o.id).reduce((s, x) => s + num(x.amount), 0);
 }
 function orthoRemaining(o) { return num(o.total_price) - orthoPaid(o); }
 function photosOf(caseId) { return DB.photos.filter(x => x.case_id === caseId); }
@@ -1183,6 +1184,7 @@ async function loadAll() {
   DB = next;
   try { const { error } = await sb.from("inventory_items").select("is_low").limit(1); HAS_LOW = !error; } catch (e) { HAS_LOW = false; }
   try { const { error } = await sb.from("inventory_items").select("cart_qty").limit(1); HAS_CART = !error; } catch (e) { HAS_CART = false; }
+  try { const { error } = await sb.from("ortho_cases").select("old_paid").limit(1); HAS_OLD = !error; } catch (e) { HAS_OLD = false; }
   try { const { error } = await sb.from("patients").select("address").limit(1); HAS_PATEXT = !error; } catch (e) { HAS_PATEXT = false; }
   {
     try {
@@ -1681,7 +1683,7 @@ function viewPatients() {
   const q = patientSearch.trim();
   const nq = normTxt(q);
   const qwords = nq.split(/\s+/).filter(w => w.length >= 3);
-  let list = DB.patients.filter(p => hasPatientFile(p.id))
+  let list = DB.patients
     .filter(p => !q || normTxt(p.name).includes(nq) || normTxt(p.phone).includes(nq) || qwords.some(w => normTxt(p.name).includes(w)));
   if (patientFilter === "due") list = list.filter(p => patientTotals(p.id).rem > 0);
   else if (patientFilter === "soon") {
@@ -1781,6 +1783,7 @@ function viewPatientDetail(id) {
     cs.forEach(c => { if (num(c.paid) > 0) pays.push({ date: c.date, label: c.procedure || "جلسة", amount: num(c.paid) }); });
     ortho.forEach(o => {
       if (num(o.down_payment) > 0) pays.push({ date: o.start_date, label: "مقدم تقويم", amount: num(o.down_payment) });
+      if (num(o.old_paid) > 0) pays.push({ date: o.start_date, label: "دفعات قديمة (حساب قديم)", amount: num(o.old_paid) });
       DB.opay.filter(x => x.ortho_case_id === o.id).forEach(x => pays.push({ date: x.date, label: "دفعة تقويم", amount: num(x.amount) }));
     });
     pays.sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -1848,7 +1851,7 @@ function orthoCard(o) {
       <div><div class="lbl">متبقي</div><div class="val red">${money(orthoRemaining(o))}</div></div>
     </div>
     <div class="bar"><i style="width:${pct}%"></i></div>
-    <div class="muted" style="margin-top:6px">المقدم ${money(o.down_payment)} · القسط ${money(o.monthly)}</div>
+    <div class="muted" style="margin-top:6px">المقدم ${money(o.down_payment)} · القسط ${money(o.monthly)}${num(o.old_paid) ? ` · حساب قديم ${money(o.old_paid)}` : ""}</div>
     ${oph.length ? `<div class="thumbs">${oph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="event.stopPropagation();viewOrthoPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
   </div>`;
 }
@@ -2568,6 +2571,10 @@ function caseForm(id) {
       <div><label class="f">المدفوع</label><div class="bigfield goldline"><input id="cf-paid" type="number" inputmode="decimal" value="${c ? num(c.paid) : ""}" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div></div>
       <div><label class="f">المتبقي</label><div class="bigfield"><div class="v red" id="cf-rem">${c ? money(caseRemaining(c)) : money(0)}</div></div></div>
     </div>`}
+    <div id="cf-oldpaid-box" class="hidden" style="margin-top:12px">
+      <label class="f">حساب قديم — دفعات دفعتها قبل كده (بتتخصم من الباقي بس، ومش بتتحسب في دخل النهاردة)</label>
+      <div class="bigfield"><input id="cf-oldpaid" type="number" inputmode="decimal" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div>
+    </div>
     <div id="cf-note-box" class="hidden" style="margin-top:12px">
       <label class="f">إيه اللي اتعمل في متابعة التقويم دي؟</label>
       <input id="cf-note" placeholder="اكتب اللي اتعمل — غيّرت سلك، شدّيت، ركّبت…">
@@ -2636,6 +2643,7 @@ function cfPatientInfo() {
     ${orthoStripHtml(pid)}
     <button class="btn ghost small" style="width:100%;margin-top:8px" onclick="closeModal();openPatient('${pid}')">عرض ملف المريض</button>
   </div>`;
+  cfOldPaidSync();
 }
 function cfFollowAutofill() {
   window._cfCarry = null;
@@ -2679,6 +2687,16 @@ function cfNoteBoxSync() {
   const pid = sel ? sel.value : "";
   const hasOrtho = !!pid && DB.ortho.some(o => o.patient_id === pid);
   box.classList.toggle("hidden", !(hasOrtho && (proc === "تقويم" || proc === "متابعة تقويم")));
+  cfOldPaidSync();
+}
+function cfOldPaidSync() {
+  const box = document.getElementById("cf-oldpaid-box");
+  if (!box) return;
+  const proc = ((document.getElementById("cf-proc") || {}).value || "").trim();
+  const sel = document.getElementById("cf-patient");
+  const pid = sel ? sel.value : "";
+  const hasOrtho = !!pid && DB.ortho.some(o => o.patient_id === pid);
+  box.classList.toggle("hidden", !((proc === "تقويم" || proc === "متابعة تقويم") && !hasOrtho));
 }
 function cfProcInput() {
   cfNoteBoxSync();
@@ -2705,7 +2723,10 @@ function updateCaseNet() {
   const remEl = document.getElementById("cf-rem");
   if (remEl) {
     const carry = window._cfCarry;
-    remEl.textContent = (carry && acc === carry.total) ? money(Math.max(0, carry.remBase - paid)) : money(acc - paid);
+    const proc = ((document.getElementById("cf-proc") || {}).value || "").trim();
+    const oldBox = document.getElementById("cf-oldpaid-box");
+    const oldp = (oldBox && !oldBox.classList.contains("hidden") && (proc === "تقويم" || proc === "متابعة تقويم")) ? num((document.getElementById("cf-oldpaid") || {}).value) : 0;
+    remEl.textContent = (carry && acc === carry.total) ? money(Math.max(0, carry.remBase - paid)) : money(acc - paid - oldp);
   }
 }
 async function saveCase(id) {
@@ -2754,8 +2775,11 @@ async function saveCase(id) {
       return;
     }
   }
-  if (!id && row.kind === "new" && row.procedure === "تقويم") {
+  if (!id && (row.procedure === "تقويم" || row.procedure === "متابعة تقويم")) {
+    const oldPaidVal = num((document.getElementById("cf-oldpaid") || {}).value);
+    if (oldPaidVal > 0 && !HAS_OLD) { alert("بند الحساب القديم محتاج تشغيل سطر تحديث قاعدة البيانات الأول في Supabase — الحالة ما اتحفظتش، شغّل السطر وحاول تاني."); return; }
     const orow = { id: uuid(), patient_id: pid, start_date: row.date, total_price: num(row.account), down_payment: num(row.paid), monthly: 0, notes: "", created_at: new Date().toISOString() };
+    if (HAS_OLD) orow.old_paid = oldPaidVal;
     const r = await dbInsert("ortho_cases", orow);
     if (!r.ok) { alert(saveErrText(r)); return; }
     const swx = document.getElementById("cf-appt-sw");
@@ -2920,6 +2944,8 @@ function orthoForm(id) {
       <div><label class="f">السعر الكلي (ج)</label><input id="of-total" type="number" inputmode="decimal" value="${o ? num(o.total_price) : ""}"></div>
       <div><label class="f">المقدم (ج)</label><input id="of-down" type="number" inputmode="decimal" value="${o ? num(o.down_payment) : ""}"></div>
     </div>
+    <label class="f">حساب قديم — دفعات دفعتها قبل التسجيل (ج)</label>
+    <input id="of-oldpaid" type="number" inputmode="decimal" value="${o ? num(o.old_paid) : ""}">
     <label class="f">القسط الشهري (ج)</label>
     <input id="of-monthly" type="number" inputmode="decimal" value="${o ? num(o.monthly) : ""}">
     <label class="f">ملاحظات</label>
@@ -2932,6 +2958,8 @@ function orthoForm(id) {
 async function saveOrtho(id) {
   const pid = await resolvePatient("of");
   if (!pid) return;
+  const oldPaidVal = num((document.getElementById("of-oldpaid") || {}).value);
+  if (oldPaidVal > 0 && !HAS_OLD) { alert("بند الحساب القديم محتاج تشغيل سطر تحديث قاعدة البيانات الأول في Supabase — الحالة ما اتحفظتش، شغّل السطر وحاول تاني."); return; }
   const row = {
     patient_id: pid,
     start_date: document.getElementById("of-start").value || selDate,
@@ -2940,6 +2968,7 @@ async function saveOrtho(id) {
     monthly: num(document.getElementById("of-monthly").value),
     notes: document.getElementById("of-notes").value.trim()
   };
+  if (HAS_OLD) row.old_paid = oldPaidVal;
   let orthoId = id;
   if (id) {
     const r = await dbUpdate("ortho_cases", id, row);
