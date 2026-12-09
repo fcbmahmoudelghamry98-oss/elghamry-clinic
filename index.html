@@ -2612,8 +2612,8 @@ function caseForm(id) {
       <div class="bigfield"><input id="cf-oldpaid" type="number" inputmode="decimal" style="border:none;padding:0;font-weight:800;font-size:16px" oninput="updateCaseNet()"></div>
     </div>
     <div id="cf-note-box" class="hidden" style="margin-top:12px">
-      <label class="f">إيه اللي اتعمل في متابعة التقويم دي؟</label>
-      <input id="cf-note" placeholder="اكتب اللي اتعمل — غيّرت سلك، شدّيت، ركّبت…">
+      <label class="f">إيه اللي اتعمل النهاردة؟</label>
+      <input id="cf-note" placeholder="اكتب اللي اتعمل — ركّبت التقويم، لزقت براكت، غيّرت سلك…">
     </div>
     ${c ? "" : `<div id="cf-extra-procs"></div>
     <button type="button" class="btn ghost" style="width:100%;margin-top:12px" onclick="addProcGroup()">+ إجراء تاني في نفس الزيارة</button>`}
@@ -2723,8 +2723,7 @@ function cfNoteBoxSync() {
   const proc = ((document.getElementById("cf-proc") || {}).value || "").trim();
   const sel = document.getElementById("cf-patient");
   const pid = sel ? sel.value : "";
-  const hasOrtho = !!pid && DB.ortho.some(o => o.patient_id === pid);
-  box.classList.toggle("hidden", !(hasOrtho && (proc === "تقويم" || proc === "متابعة تقويم")));
+  box.classList.toggle("hidden", !(proc === "تقويم" || proc === "متابعة تقويم"));
   cfOldPaidSync();
 }
 function cfOldPaidSync() {
@@ -2791,8 +2790,8 @@ function addProcGroup() {
       <div class="bigfield"><input class="xg-oldpaid" type="number" inputmode="decimal" style="border:none;padding:0;font-weight:800;font-size:16px"></div>
     </div>
     <div class="xg-note-box hidden" style="margin-top:12px">
-      <label class="f">إيه اللي اتعمل في متابعة التقويم دي؟</label>
-      <input class="xg-note" placeholder="اكتب اللي اتعمل — غيّرت سلك، شدّيت، ركّبت…">
+      <label class="f">إيه اللي اتعمل النهاردة؟</label>
+      <input class="xg-note" placeholder="اكتب اللي اتعمل — ركّبت التقويم، لزقت براكت، غيّرت سلك…">
     </div>`;
   wrap.appendChild(div);
 }
@@ -2836,6 +2835,7 @@ async function saveOneProc(pid, row, noteText, oldPaidVal) {
     const r = await dbInsert("ortho_cases", orow);
     if (!r.ok) { alert(saveErrText(r)); return { ok: false }; }
     if (!DB.ortho.some(o => o.id === orow.id)) DB.ortho.push(orow);
+    if (noteText) await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: orow.id, date: row.date, upper_wire: "", lower_wire: "", note: noteText, created_at: new Date().toISOString() });
     return { ok: true, caseId: null };
   }
   const caseId = uuid();
@@ -2920,6 +2920,8 @@ async function saveCase(id) {
     if (HAS_OLD) orow.old_paid = oldPaidVal;
     const r = await dbInsert("ortho_cases", orow);
     if (!r.ok) { alert(saveErrText(r)); return; }
+    const noteTxt = ((document.getElementById("cf-note") || {}).value || "").trim();
+    if (noteTxt) await dbInsert("ortho_visits", { id: uuid(), ortho_case_id: orow.id, date: row.date, upper_wire: "", lower_wire: "", note: noteTxt, created_at: new Date().toISOString() });
     const swx = document.getElementById("cf-appt-sw");
     if (swx && swx.classList.contains("on")) {
       await dbInsert("appointments", {
