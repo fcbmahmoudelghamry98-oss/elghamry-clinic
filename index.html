@@ -1629,7 +1629,7 @@ function caseCard(c, inPatient) {
              <div style="font-size:14px">${esc(c.procedure || "")}</div>`}
         <div class="muted">${c.kind === "new" ? "حالة جديدة" : "متابعة"} · دفع ${money(c.paid)}${mat ? " · مواد " + money(mat) : ""}</div>
       </div>
-      <div class="amt"><b>${money(c.account)}</b>${caseChip(c)}</div>
+      <div class="amt"><b>${money(num(c.account) > 0 ? c.account : c.paid)}</b>${num(c.account) > 0 ? "" : '<div class="muted" style="font-size:11px">دفع</div>'}${caseChip(c)}</div>
     </div>
     ${ph.length ? `<div class="thumbs" onclick="event.stopPropagation()">${ph.map(x => `<span class="th"><img src="${esc(photoUrls[x.path] || "")}" alt="صورة" onclick="viewPhoto('${x.id}')"></span>`).join("")}</div>` : ""}
     <div class="actions" onclick="event.stopPropagation()">
