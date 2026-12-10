@@ -1010,6 +1010,7 @@ async function ensureProfile() {
 }
 async function enterApp() {
   appUnlocked = true;
+  markUnlocked();
   await ensureProfile();
   document.getElementById("who-line").textContent =
     (me.email || "") + " · " + (isDoctor() ? "الدكتور" : "المساعدة");
@@ -1025,12 +1026,14 @@ async function enterApp() {
   const flushed = await flushOutbox();
   if (flushed) { try { await loadAll(); } catch (e) { setOffline(true); } }
   await attachPendingPhotos();
+  restoreView();
   render();
   booted = true;
   saveSnapshot();
 }
 async function enterOffline() {
   appUnlocked = true;
+  markUnlocked();
   const u = readCachedUser();
   if (!u) { authErr("مفيش بيانات محفوظة على الجهاز، لازم نت مرة واحدة الأول"); return; }
   me = { id: u.id, email: u.email };
@@ -1046,6 +1049,7 @@ async function enterOffline() {
   for (const op of ops) applyLocal(op);
   await refreshPending();
   await attachPendingPhotos();
+  restoreView();
   render();
 }
 async function doLogin() {
@@ -1072,13 +1076,21 @@ async function doSignup() {
   alert("تم إنشاء الحساب ✅\nلو وصلك إيميل تأكيد، دوس على الرابط اللي فيه الأول، وبعدين ارجع سجل دخولك من هنا.\nأول حساب بيتنشأ بيكون حساب الدكتور.");
 }
 async function doLogout() {
+  clearUnlocked();
+  try { sessionStorage.removeItem(SS_VIEW); } catch (e) {}
   try { await sb.auth.signOut(); } catch (e) {}
   location.reload();
 }
 
 /* ============ قفل التطبيق بالبصمة (على الجهاز ده) ============ */
 const LS_BIO = "clinic_biolock";
+const SS_UNLOCKED = "clinic_unlocked";
 let appUnlocked = false, pendingEnter = null, bioHiddenAt = 0;
+/* البصمة مرة واحدة في الجلسة: إعادة تحميل الصفحة ما تطلبهاش تاني،
+   لكن قفل التطبيق وفتحه من جديد يطلبها */
+function markUnlocked() { try { sessionStorage.setItem(SS_UNLOCKED, "1"); } catch (e) {} }
+function sessionUnlocked() { try { return sessionStorage.getItem(SS_UNLOCKED) === "1"; } catch (e) { return false; } }
+function clearUnlocked() { try { sessionStorage.removeItem(SS_UNLOCKED); } catch (e) {} }
 function bioSupported() { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create); }
 function bioSaved() { try { return JSON.parse(localStorage.getItem(LS_BIO) || "null"); } catch (e) { return null; } }
 function bioEnabled() { return !!bioSaved(); }
@@ -1108,14 +1120,16 @@ async function bioVerify() {
   return !!assertion;
 }
 async function gateEnter(fn) {
-  if (bioEnabled()) { pendingEnter = fn; appUnlocked = false; show("lock-screen"); return; }
+  if (bioEnabled() && !sessionUnlocked()) { pendingEnter = fn; appUnlocked = false; show("lock-screen"); return; }
   appUnlocked = true;
+  markUnlocked();
   await fn();
 }
 async function bioUnlockTap() {
   try {
     if (await bioVerify()) {
       appUnlocked = true;
+      markUnlocked();
       const fn = pendingEnter || enterApp;
       pendingEnter = null;
       await fn();
@@ -1123,6 +1137,8 @@ async function bioUnlockTap() {
   } catch (e) { alert("البصمة ما اتقرتش — حاول تاني"); }
 }
 async function bioFallback() {
+  clearUnlocked();
+  try { sessionStorage.removeItem(SS_VIEW); } catch (e) {}
   try { await sb.auth.signOut(); } catch (e) {}
   location.reload();
 }
@@ -1142,11 +1158,11 @@ async function bioEnable() {
   try { await bioEnroll(); closeModal(); alert("اتفعّل قفل البصمة 🔒"); }
   catch (e) { alert("ما اتفعّلش — اتأكد إن بصمتك متسجلة في الموبايل"); }
 }
-function bioDisable() { localStorage.removeItem(LS_BIO); closeModal(); alert("اتلغى قفل البصمة من الجهاز ده"); }
+function bioDisable() { localStorage.removeItem(LS_BIO); markUnlocked(); closeModal(); alert("اتلغى قفل البصمة من الجهاز ده"); }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { bioHiddenAt = Date.now(); return; }
   if (bioHiddenAt && Date.now() - bioHiddenAt > 60000 && me && bioEnabled() && appUnlocked) {
-    pendingEnter = enterApp; appUnlocked = false; show("lock-screen");
+    pendingEnter = enterApp; appUnlocked = false; clearUnlocked(); show("lock-screen");
   }
   bioHiddenAt = 0;
 });
@@ -1260,7 +1276,32 @@ function go(tab) {
   if (tab !== "cases") monthOpen = false;
   render();
 }
+/* إعادة التحميل ترجع لنفس الصفحة: بنحفظ مكانك ونرجّعه بعد التحميل */
+const SS_VIEW = "clinic_view";
+function saveView() {
+  if (!appUnlocked) return;
+  try {
+    sessionStorage.setItem(SS_VIEW, JSON.stringify({
+      currentTab, selDate, patientTab, openPatientId, openOrthoId, openItemId, invCatId, apptsOpen
+    }));
+  } catch (e) {}
+}
+function restoreView() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SS_VIEW) || "null");
+    if (!v) return;
+    if (v.currentTab) currentTab = v.currentTab;
+    if (v.selDate) { selDate = v.selDate; monthCursor = firstOfMonth(parseDate(selDate)); }
+    if (v.patientTab) patientTab = v.patientTab;
+    openPatientId = v.openPatientId && DB.patients.some(p => p.id === v.openPatientId) ? v.openPatientId : null;
+    openOrthoId = v.openOrthoId && DB.ortho.some(o => o.id === v.openOrthoId) ? v.openOrthoId : null;
+    openItemId = v.openItemId && DB.items.some(i => i.id === v.openItemId) ? v.openItemId : null;
+    invCatId = v.invCatId && DB.categories.some(c => c.id === v.invCatId) ? v.invCatId : null;
+    apptsOpen = !!v.apptsOpen;
+  } catch (e) {}
+}
 function render() {
+  saveView();
   syncCartFromDB();
   document.querySelectorAll("#bottom-nav button").forEach(b =>
     b.classList.toggle("active", b.dataset.tab === currentTab));
