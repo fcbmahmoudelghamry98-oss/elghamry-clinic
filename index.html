@@ -288,6 +288,7 @@
   .inv-item .qt b { font-size: 19px; display: block; line-height: 1.1; }
   .inv-item .qt span { font-size: 10px; color: var(--muted); font-weight: 800; }
   .inv-item.low .qt b { color: var(--due); }
+  .cart-note { width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; }
   .qbtns { display: flex; gap: 5px; flex: 0 0 auto; }
   .qbtns button { width: 30px; height: 30px; border-radius: 10px; border: 1.5px solid var(--gold-soft); background: #fff; color: var(--gold-deep); font-size: 16px; font-weight: 800; line-height: 1; }
   .movrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
@@ -2253,6 +2254,13 @@ function waHref(sup, phone, arr) {
 }
 const SUPPLIER_WA = "201111277794";
 let cartMap = {};
+let cartNotes = {};
+try { cartNotes = JSON.parse(localStorage.getItem("clinic-cart-notes") || "{}") || {}; } catch (e) { cartNotes = {}; }
+function saveCartNote(id, val) {
+  const v = String(val || "").trim();
+  if (v) cartNotes[id] = v; else delete cartNotes[id];
+  try { localStorage.setItem("clinic-cart-notes", JSON.stringify(cartNotes)); } catch (e) {}
+}
 function syncCartFromDB() {
   const m = {};
   (DB.items || []).forEach(i => { const q = num(i.cart_qty); if (q > 0 && i.active !== false) m[i.id] = q; });
@@ -2285,7 +2293,7 @@ async function addToCart(id) {
   if (await setCartQty(id, Math.max(1, num(it ? it.order_qty : 0) || 1))) { render(); showToast("تمت الإضافة لسلة الطلبات ✓"); }
 }
 async function cartSetQty(id, q) { if (await setCartQty(id, num(q))) render(); }
-async function cartRemove(id) { if (await setCartQty(id, 0)) render(); }
+async function cartRemove(id) { if (await setCartQty(id, 0)) { saveCartNote(id, ""); render(); } }
 async function addLowToCart() {
   let added = 0;
   for (const i of lowStockItems()) {
@@ -2295,10 +2303,12 @@ async function addLowToCart() {
   if (added) showToast("تمت إضافة " + added + " صنف لسلة الطلبات ✓");
 }
 async function clearCart() {
-  for (const id of Object.keys(cartMap)) {
+  const ids = Object.keys(cartMap);
+  for (const id of ids) {
     const r = await dbUpdate("inventory_items", id, { cart_qty: null });
     if (r.ok) { const it = DB.items.find(i => i.id === id); if (it) it.cart_qty = null; }
   }
+  ids.forEach(id => saveCartNote(id, ""));
   syncCartFromDB(); render();
 }
 function openCart() { invCart = true; invCatId = null; invShort = false; invStock = false; openItemId = null; render(); }
@@ -2318,9 +2328,10 @@ function viewCart() {
     h += '<div class="card muted">السلة فاضية. من صفحة أي صنف دوس «🛒 أضف لطلب المواد»، أو ضيف كل اللي علّمتهم ناقص من الزرار اللي تحت.</div>';
   } else {
     h += ids.map(id => { const it = DB.items.find(i => i.id === id); const q = num(cartMap[id]) || 1;
-      return `<div class="card inv-item"><div class="nm"><b>${esc(it.name)}</b><div class="sub">متاح ${fmtQty(it.qty)} ${esc(it.unit || "")}</div></div>
+      return `<div class="card"><div class="inv-item"><div class="nm"><b>${esc(it.name)}</b><div class="sub">متاح ${fmtQty(it.qty)} ${esc(it.unit || "")}</div></div>
       <div class="qbtns"><button onclick="cartSetQty('${id}', ${q - 1})" aria-label="أقل">−</button><b style="min-width:26px;text-align:center">${fmtQty(q)}</b><button onclick="cartSetQty('${id}', ${q + 1})" aria-label="أكتر">+</button></div>
-      <button class="btn danger small" onclick="cartRemove('${id}')">✕</button></div>`; }).join("");
+      <button class="btn danger small" onclick="cartRemove('${id}')">✕</button></div>
+      <input class="cart-note" type="text" placeholder="ملحوظة / النوع / التفاصيل (اكتبها بإيدك)" value="${esc(cartNotes[id] || "")}" oninput="saveCartNote('${id}', this.value)"></div>`; }).join("");
   }
   h += `<button class="fab alt" onclick="addLowToCart()">+ أضف كل اللي علّمتهم ناقص</button>`;
   if (ids.length) {
@@ -2332,7 +2343,7 @@ function viewCart() {
 function sendCartWhatsApp() {
   const ids = Object.keys(cartMap).filter(id => { const it = DB.items.find(i => i.id === id); return it && it.active !== false; });
   if (!ids.length) { alert("السلة فاضية"); return; }
-  const lines = ids.map(id => { const it = DB.items.find(i => i.id === id); return "• " + it.name + " — " + fmtQty(num(cartMap[id]) || 1) + " " + (it.unit || ""); });
+  const lines = ids.map(id => { const it = DB.items.find(i => i.id === id); const note = String(cartNotes[id] || "").trim(); return "• " + it.name + " — " + fmtQty(num(cartMap[id]) || 1) + " " + (it.unit || "") + (note ? "\n   ↳ " + note : ""); });
   const msg = "طلبية مواد لعيادة د. محمود الغمري:\n" + lines.join("\n");
   window.open("https://wa.me/" + SUPPLIER_WA + "?text=" + encodeURIComponent(msg), "_blank");
 }
